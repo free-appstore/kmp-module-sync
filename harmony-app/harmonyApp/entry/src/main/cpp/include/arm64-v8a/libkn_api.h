@@ -229,7 +229,7 @@ typedef struct {
                       const char* (*getUri)(libkn_kref_io_github_free_appstore_kmp_module_sync_shared_resources_SharedRes thiz, const char* path);
                     } SharedRes;
                     libkn_kref_org_jetbrains_compose_resources_DrawableResource (*get_compose_multiplatform)(libkn_kref_io_github_free_appstore_kmp_module_sync_shared_resources_SharedRes_drawable thiz);
-                    libkn_kref_org_jetbrains_compose_resources_FontResource (*get_MiSans_Normal)(libkn_kref_io_github_free_appstore_kmp_module_sync_shared_resources_SharedRes_font thiz);
+                    libkn_kref_org_jetbrains_compose_resources_FontResource (*get_MiSansVF)(libkn_kref_io_github_free_appstore_kmp_module_sync_shared_resources_SharedRes_font thiz);
                     libkn_kref_kotlin_collections_Map (*get_allDrawableResources)(libkn_kref_io_github_free_appstore_kmp_module_sync_shared_resources_SharedRes thiz);
                     libkn_kref_kotlin_collections_Map (*get_allFontResources)(libkn_kref_io_github_free_appstore_kmp_module_sync_shared_resources_SharedRes thiz);
                     libkn_kref_kotlin_collections_Map (*get_allPluralStringResources)(libkn_kref_io_github_free_appstore_kmp_module_sync_shared_resources_SharedRes thiz);

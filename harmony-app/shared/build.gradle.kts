@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
-    id("io.github.free-appstore.kmp.module-sync.cpf-consumer")
+    id("io.github.free-appstore.kmp.module-sync.ohos-target")
 }
 
 kotlin {
@@ -39,6 +39,10 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.bundles.harmony.bridge.common)
+        }
+        commonMain {
+            kotlin.srcDir(layout.buildDirectory.dir("generated/kmpModuleSync/src/commonMain/kotlin"))
+            resources.srcDir(layout.buildDirectory.dir("generated/kmpModuleSync/src/commonMain/resources"))
         }
         commonTest.dependencies {
             implementation(libs.bundles.harmony.bridge.common.test)
@@ -119,4 +123,13 @@ compose.resources {
     packageOfResClass = "io.github.free_appstore.kmp.module_sync.shared.resources"
     nameOfResClass = "SharedRes"
     generateResClass = always
+
+    customDirectory(
+        sourceSetName = "commonMain",
+        directoryProvider = layout.buildDirectory.dir("generated/kmpModuleSync/src/commonMain/composeResources")
+    )
+}
+
+moduleSyncOhosTarget {
+    sourceProjectPath = "//kmp-app/shared"
 }

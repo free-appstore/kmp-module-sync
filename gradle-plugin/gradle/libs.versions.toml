@@ -5,7 +5,5 @@ ksp = "2.3.16"
 
 [libraries]
 ksp = { group = "com.google.devtools.ksp", name = "symbol-processing-gradle-plugin", version.ref = "ksp" }
-#noinspection SimilarGradleDependency
 kotlin-multiplatform-gradle-plugin = { group = "org.jetbrains.kotlin.multiplatform", name = "org.jetbrains.kotlin.multiplatform.gradle.plugin", version.ref = "kotlin" }
-#noinspection SimilarGradleDependency
 kotlin-multiplatform-gradle-plugin-cpf = { group = "org.jetbrains.kotlin.multiplatform", name = "org.jetbrains.kotlin.multiplatform.gradle.plugin", version.ref = "kotlin-kt" }

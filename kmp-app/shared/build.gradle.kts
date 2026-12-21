@@ -1,4 +1,3 @@
-import io.github.free_appstore.kmp.module_sync.util.gradle.plugin.ModuleSyncLanguage
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -7,7 +6,7 @@ plugins {
     alias(libs.plugins.android.multiplatform.library)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
-    id("io.github.free-appstore.kmp.module-sync.publisher")
+    id("io.github.free-appstore.kmp.module-sync.source")
 }
 
 kotlin {
@@ -81,6 +80,6 @@ compose.resources {
     generateResClass = always
 }
 
-moduleSyncPublisher {
-    language = ModuleSyncLanguage.CHINESE
+moduleSyncSource {
+    targetProjectPath = "//harmony-app/shared"
 }

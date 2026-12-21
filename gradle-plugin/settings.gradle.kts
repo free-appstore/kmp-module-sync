@@ -26,6 +26,6 @@ dependencyResolutionManagement {
     }
 }
 
-include(":publisher")
-include(":cpf-consumer")
-include(":util")
+include(":source-gradle-plugin")
+include(":ohos-target-gradle-plugin")
+include(":util-gradle-plugin")
