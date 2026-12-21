@@ -108,7 +108,7 @@ fun registerPublishBinariesToHarmonyApp(type: String) {
         }
 
         val composeResourcePackage = "io.github.free_appstore.kmp.module_sync.shared.resources"
-        from("src/commonMain/composeResources") {
+        from("build/generated/kmpModuleSync/src/commonMain/composeResources") {
             into("entry/src/main/resources/rawfile/composeResources/$composeResourcePackage/")
         }
     }
