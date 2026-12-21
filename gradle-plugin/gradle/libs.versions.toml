@@ -1,0 +1,11 @@
+[versions]
+kotlin = "2.4.21"
+kotlin-kt = "2.4.21-0.1.0"
+ksp = "2.3.16"
+
+[libraries]
+ksp = { group = "com.google.devtools.ksp", name = "symbol-processing-gradle-plugin", version.ref = "ksp" }
+#noinspection SimilarGradleDependency
+kotlin-multiplatform-gradle-plugin = { group = "org.jetbrains.kotlin.multiplatform", name = "org.jetbrains.kotlin.multiplatform.gradle.plugin", version.ref = "kotlin" }
+#noinspection SimilarGradleDependency
+kotlin-multiplatform-gradle-plugin-cpf = { group = "org.jetbrains.kotlin.multiplatform", name = "org.jetbrains.kotlin.multiplatform.gradle.plugin", version.ref = "kotlin-kt" }

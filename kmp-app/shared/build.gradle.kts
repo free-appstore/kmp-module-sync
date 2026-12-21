@@ -1,0 +1,86 @@
+import io.github.free_appstore.kmp.module_sync.util.gradle.plugin.ModuleSyncLanguage
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.multiplatform.library)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.compose.compiler)
+    id("io.github.free-appstore.kmp.module-sync.publisher")
+}
+
+kotlin {
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64()
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+        }
+    }
+    jvm("desktop")
+
+    @OptIn(ExperimentalWasmDsl::class)
+    listOf(
+        js(),
+        wasmJs()
+    ).forEach { target ->
+        target.browser()
+        target.useEsModules()
+        target.binaries.executable()
+    }
+
+    android {
+        namespace = "io.github.free_appstore.kmp.module_sync.app.shared"
+        compileSdk {
+            version = release(libs.versions.android.compileSdk.get().toInt()) {
+                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
+            }
+        }
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_21
+        }
+        androidResources {
+            enable = true
+        }
+    }
+    sourceSets {
+        androidMain.dependencies {
+            implementation(libs.bundles.shared.android)
+        }
+        val desktopMain = getByName("desktopMain")
+        desktopMain.dependencies {
+            implementation(libs.bundles.shared.desktop)
+        }
+        iosMain.dependencies {
+            implementation(libs.bundles.shared.ios)
+        }
+        commonMain.dependencies {
+            implementation(libs.bundles.shared.common)
+        }
+        commonTest.dependencies {
+            implementation(libs.bundles.shared.common.test)
+        }
+        jsMain.dependencies {
+            implementation(libs.bundles.shared.js)
+        }
+    }
+}
+
+dependencies {
+    androidRuntimeClasspath(libs.bundles.shared.android.runtime)
+}
+
+compose.resources {
+    publicResClass = true
+    packageOfResClass = "io.github.free_appstore.kmp.module_sync.shared.resources"
+    nameOfResClass = "SharedRes"
+    generateResClass = always
+}
+
+moduleSyncPublisher {
+    language = ModuleSyncLanguage.CHINESE
+}
