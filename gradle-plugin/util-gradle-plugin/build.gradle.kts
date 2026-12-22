@@ -19,5 +19,4 @@ gradlePlugin {
 
 dependencies {
     implementation(libs.kotlin.multiplatform.gradle.plugin)
-    implementation(libs.ksp)
 }

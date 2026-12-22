@@ -6,7 +6,7 @@ plugins {
 val projectVersion = property("project.version").toString()
 val projectAutomaticRelease = property("project.automaticRelease").toString().toBoolean()
 
-group = "io.github.free_appstore.kmp.module_sync.cpf_consumer.gradle.plugin"
+group = "io.github.free_appstore.kmp.module_sync.ohos_target.gradle.plugin"
 version = projectVersion
 
 kotlin {
@@ -25,6 +25,5 @@ gradlePlugin {
 
 dependencies {
     implementation(projects.utilGradlePlugin)
-    implementation(libs.kotlin.multiplatform.gradle.plugin.cpf)
-    implementation(libs.ksp)
+    implementation(libs.bundles.ohos.target.gradle.plugin)
 }

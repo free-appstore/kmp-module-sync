@@ -28,21 +28,11 @@ kotlin {
             }
             export(libs.compose.multiplatform.export)
         }
-        ohosTarget.compilations.getByName("main") {
-            cinterops.create("resource") {
-                defFile(file("src/ohosMain/cinterop/resource.def"))
-                includeDirs(file("src/ohosMain/cinterop/include"))
-            }
-        }
     }
 
     sourceSets {
         commonMain.dependencies {
             implementation(libs.bundles.harmony.bridge.common)
-        }
-        commonMain {
-            kotlin.srcDir(layout.buildDirectory.dir("generated/kmpModuleSync/src/commonMain/kotlin"))
-            resources.srcDir(layout.buildDirectory.dir("generated/kmpModuleSync/src/commonMain/resources"))
         }
         commonTest.dependencies {
             implementation(libs.bundles.harmony.bridge.common.test)
@@ -123,13 +113,8 @@ compose.resources {
     packageOfResClass = "io.github.free_appstore.kmp.module_sync.shared.resources"
     nameOfResClass = "SharedRes"
     generateResClass = always
-
-    customDirectory(
-        sourceSetName = "commonMain",
-        directoryProvider = layout.buildDirectory.dir("generated/kmpModuleSync/src/commonMain/composeResources")
-    )
 }
 
 moduleSyncOhosTarget {
-    sourceProjectPath = "//kmp-app/shared"
+    sourceProjectPath = "../../kmp-app/shared"
 }
