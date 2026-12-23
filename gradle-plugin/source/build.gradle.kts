@@ -24,6 +24,6 @@ gradlePlugin {
 }
 
 dependencies {
-    implementation(projects.utilGradlePlugin)
+    implementation(projects.util)
     implementation(libs.bundles.source.gradle.plugin)
 }

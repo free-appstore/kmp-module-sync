@@ -24,6 +24,6 @@ dependencyResolutionManagement {
     }
 }
 
-include(":source-gradle-plugin")
-include(":ohos-target-gradle-plugin")
-include(":util-gradle-plugin")
+include(":source")
+include(":ohos-target")
+include(":util")
