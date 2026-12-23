@@ -1,4 +1,8 @@
-# kmp-module-sync
+# KMP Module Sync
+
+[![KMP Module Sync](https://img.shields.io/badge/Free%20AppStore-official-brightgreen.svg)](https://github.com/free-appstore/kmp-module-sync/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-Apache%20License%202.0-blue.svg)](https://github.com/free-appstore/kmp-module-sync/blob/main/LICENSE)
+[![Maven Central](https://img.shields.io/badge/maven--central-v1.0.0--alpha01-orange.svg)](https://central.sonatype.com/search?q=io.github.free-appstore.kmp-module-sync)
 
 基于 Kotlin Multiplatform + Compose Multiplatform 的多端项目示例，演示如何让独立的 HarmonyOS (OHOS) 工程复用 KMP 模块的
 `commonMain` 源码。
