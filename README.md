@@ -6,6 +6,12 @@
 `kmp-app/shared` 是多端共享代码的唯一来源，通过 Gradle 插件同步到 `harmony-app/shared`，实现 Android / Desktop (JVM) /
 iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
 
+## Compose on All
+
+![compose-on-all.png](readme/compose-on-all.jpg)
+
+从左到右分别是：ohos(harmony), ios, android, desktop(JVM), web
+
 ## 模块说明
 
 ### `kmp-app`
