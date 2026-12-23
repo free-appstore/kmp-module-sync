@@ -2,6 +2,7 @@
 kotlin = "2.4.21"
 kotlin-cpf = "2.4.21-0.1.0"
 compose-multiplatform-cpf = "1.12.0-0.1.0"
+maven-publish = "0.37.0"
 
 [libraries]
 #noinspection SimilarGradleDependency
@@ -9,6 +10,9 @@ kotlin-multiplatform-gradle-plugin = { group = "org.jetbrains.kotlin.multiplatfo
 #noinspection SimilarGradleDependency
 kotlin-multiplatform-gradle-plugin-cpf = { group = "org.jetbrains.kotlin.multiplatform", name = "org.jetbrains.kotlin.multiplatform.gradle.plugin", version.ref = "kotlin-cpf" }
 org-jetbrains-compose-cpf = { group = "org.jetbrains.compose", name = "org.jetbrains.compose.gradle.plugin", version.ref = "compose-multiplatform-cpf" }
+
+[plugins]
+maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "maven-publish" }
 
 [bundles]
 ohos-target-gradle-plugin = [
