@@ -31,26 +31,67 @@ iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
 
 | 模块                        | 插件 ID                                               | 作用                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 |-----------------------------|-------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `source-gradle-plugin`      | `io.github.free-appstore.kmp.module-sync.source`      | 用于源码侧（`kmp-app/shared`）。配置 `moduleSyncSource { targetProjectPath }`，注册 `syncCommonMainToTarget` 任务，把 `src/commonMain` 与 `src/commonTest` 同步到目标工程的构建目录。                                                                                                                                                                                                                                                |
-| `ohos-target-gradle-plugin` | `io.github.free-appstore.kmp.module-sync.ohos-target` | 用于 OHOS 目标侧（harmony-app/shared），配置 moduleSyncOhosTarget { sourceProjectPath }。ohos-target 插件将 harmony-app/shared 定位为 CPF 的 OHOS Kotlin 胶水层：该模块不提供 ohosMain、commonMain 等源码内容，只保留 build.gradle.kts 与生成的 build 目录；ohosMain 等源集及 cinterop 全部从 sourceProjectPath 指向的项目（kmp-app/shared）读取，同时把同步生成的 commonMain / commonTest 源码、资源和 Compose 资源挂载到目标工程。 |
+| `source-gradle-plugin`      | `io.github.free-appstore.kmp-module-sync.source`      | 用于源码侧（`kmp-app/shared`）。配置 `moduleSyncSource { targetProjectPath }`，注册 `syncCommonMainToTarget` 任务，把 `src/commonMain` 与 `src/commonTest` 同步到目标工程的构建目录。                                                                                                                                                                                                                                                |
+| `ohos-target-gradle-plugin` | `io.github.free-appstore.kmp-module-sync.ohos-target` | 用于 OHOS 目标侧（harmony-app/shared），配置 moduleSyncOhosTarget { sourceProjectPath }。ohos-target 插件将 harmony-app/shared 定位为 CPF 的 OHOS Kotlin 胶水层：该模块不提供 ohosMain、commonMain 等源码内容，只保留 build.gradle.kts 与生成的 build 目录；ohosMain 等源集及 cinterop 全部从 sourceProjectPath 指向的项目（kmp-app/shared）读取，同时把同步生成的 commonMain / commonTest 源码、资源和 Compose 资源挂载到目标工程。 |
 | `util-gradle-plugin`        | —                                                     | 公共工具：`resolvePath` 路径解析、`LocalizedMessage` 中英文消息本地化。                                                                                                                                                                                                                                                                                                                                                              |
 
-## 同步流程
+## 配置项目
+
+1. 需要先准备官方的一份 kmp 项目，下载 Kotlin Multiplatform IDEA 插件，后可直接 IDEA 创建项目
+2. 准备 CPF-KMP-CMP 支持的 ohos 项目，只需要添加 ohosArm64 和 ohosX64
+    - 项目下载地址，这里采用的是 cmp 1.12
+      的基线：[点击前往](https://atomgit.com/CPF-KMP-CMP/kmp-cmp-example/tree/cmp-example-1.12)
+    - 可 [点击前往](https://maven.eazytec-cloud.com/nexus/#browse/search/maven=) 搜索查看你需要的库是否支持 ohos 目标
+
+      通常版本号为：官方版-开发版，例如：`1.12.0-0.1.0` 中 `1.12.0` 是 Compose Multiplatform 的版本
+    - HarmonyOS DEVELOPERS 的教程地址：[点击前往](https://developer.huawei.com/consumer/cn/blog/topic/03228093828012444)
+3. 将 CPF 项目复制到 官方 kmp 项目中，并删除 CPF 项目的 gradle/wrapper，保留 gradle/libs.versions.toml
+
+   官方 kmp 项目和 CPF 版本的 ohos kmp 项目使用不同的版本，所以需要手动检查 官方 kmp 的依赖项在 ohos kmp
+   的模块中是否添加，后续考虑制作一个依赖检查器，用来自动检查官方 kmp 的 commonMain 模块的依赖是否在 ohos kmp 模块中存在并根据
+   CPF 版本规则检查版本号
+
+   然后在 kmp 项目的 settings.gradle.kts 中添加
+   `includeBuild("harmony-app")`，这里 harmony-app 是 CPF 项目目录的名称
+4. 将 CPF 项目的 ohos 胶水模块的 ohosMain 复制到 kmp 模块和 commonMain 同级的目录中去，并删除 其他包括 commonMain
+   等目标，并在 build.gradle.kts 中仅保留 ohos 目标，并删除下方 `tasks.register<Copy>("publish...` 区域的代码，此任务已被集成到
+   ohos-target Gradle 插件中去了
+5. 在 kmp 源代码模块中添加 `io.github.free-appstore.kmp-module-sync.source` Gradle 插件，在 ohos 胶水模块中添加
+   `io.github.free_appstore.kmp_module_sync.ohos_target` Gradle 插件
+6. kmp 官方模块的具体配置请参考 [build.gradle.kts](kmp-app/shared/build.gradle.kts)
+7. ohos 胶水模块的具体配置请参考 [build.gradle.kts](harmony-app/shared/build.gradle.kts)
+8. 建议将以下文件或目录添加至 .gitignore，不需要上传 git
+
+   因为他们通过 `publishDebugBinariesToHarmonyApp` / `publishReleaseBinariesToHarmonyApp` 任务自动生成
+    - entry/libs/**/libkn.so
+    - entry/src/main/cpp/include/**/arm64-v8a/libkn_api.h
+    - entry/src/main/resources/rawfile/composeResources
+
+## ohos 同步流程
+
+其他平台请使用官方教程
 
 ```bash
-# 1. 同步来自 kmp-app/shared 的 commonMain / commonTest 至 harmony-app/shared 工程中去
+# 1. 同步来自 kmp-app/shared 的 commonMain 和 commonTest 至 harmony-app/shared 工程中去
+
+# 1.1 commonMain 和 commonTest
+./gradlew :kmp-app:shared:syncCommonToTarget
+
+# 1.2 只有 commonMain
 ./gradlew :kmp-app:shared:syncCommonMainToTarget
 
-# 2. 编译 OHOS 桥接制品并发布到原生工程，未来会集成到 ohos-target 插件中去
+# 1.3 只有 commonTest
+./gradlew :kmp-app:shared:syncCommonTestToTarget
+
+# 2. 编译 OHOS 桥接制品并发布到原生工程
+
+# 2.1 DEBUG
 ./gradlew :harmony-app:shared:publishDebugBinariesToHarmonyApp
+
+# 2.2 RELEASE
 ./gradlew :harmony-app:shared:publishReleaseBinariesToHarmonyApp
 
 # 3. 用鸿蒙开发工具打开 harmony-app/harmonyApp 构建运行
+# 3.1 如果你未使用 ohosX64, 请在 鸿蒙项目/entry/build-profile.json5 里的 buildOptions.externalNativeOptions.abiFilters 中移除 x86_64
+# 3.2 如果你未使用 ohosArm64，请在 鸿蒙项目/entry/build-profile.json5 里的 buildOptions.externalNativeOptions.abiFilters 中移除 arm64-v8a
 ```
-
-## 其他构建命令
-
-- Android：`./gradlew :kmp-app:androidApp:assembleDebug`
-- Desktop：`./gradlew :kmp-app:desktopApp:run`
-- Web：`./gradlew :kmp-app:webApp:wasmJsBrowserDevelopmentRun` / `./gradlew :kmp-app:webApp:jsBrowserDevelopmentRun`
-- iOS：用 Xcode 打开 `kmp-app/iosApp` 运行

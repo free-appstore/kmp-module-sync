@@ -3,11 +3,11 @@ plugins {
     `kotlin-dsl`
 }
 
-val projectVersion = property("project.version").toString()
-val projectAutomaticRelease = property("project.automaticRelease").toString().toBoolean()
+val kmpModuleSyncVersion = property("kmp-module-sync.version").toString()
+val kmpModuleSyncAutomaticRelease = property("kmp-module-sync.automaticRelease").toString().toBoolean()
 
-group = "io.github.free_appstore.kmp.module_sync.source.gradle.plugin"
-version = projectVersion
+group = "io.github.free_appstore.kmp_module_sync.source.gradle.plugin"
+version = kmpModuleSyncVersion
 
 kotlin {
     jvmToolchain(21)
@@ -16,9 +16,9 @@ kotlin {
 gradlePlugin {
     plugins {
         create("kmpModuleSyncSource") {
-            id = "io.github.free-appstore.kmp.module-sync.source"
+            id = "io.github.free-appstore.kmp-module-sync.source"
             displayName = "KMP Module Sync Source Gradle Plugin"
-            implementationClass = "io.github.free_appstore.kmp.module_sync.source.gradle.plugin.SourceGradlePlugin"
+            implementationClass = "io.github.free_appstore.kmp_module_sync.source.gradle.plugin.SourceGradlePlugin"
         }
     }
 }

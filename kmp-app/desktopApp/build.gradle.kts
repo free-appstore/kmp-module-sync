@@ -14,11 +14,11 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "io.github.free_appstore.kmp.module_sync.MainKt"
+        mainClass = "io.github.free_appstore.kmp_module_sync.MainKt"
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "io.github.free_appstore.kmp.module_sync"
+            packageName = "io.github.free_appstore.kmp_module_sync"
             packageVersion = "1.0.0"
         }
     }
@@ -26,6 +26,6 @@ compose.desktop {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "io.github.free_appstore.kmp.module_sync.resources"
+    packageOfResClass = "io.github.free_appstore.kmp_module_sync.resources"
     generateResClass = always
 }

@@ -3,11 +3,11 @@ plugins {
     `kotlin-dsl`
 }
 
-val projectVersion = property("project.version").toString()
-val projectAutomaticRelease = property("project.automaticRelease").toString().toBoolean()
+val kmpModuleSyncVersion = property("kmp-module-sync.version").toString()
+val kmpModuleSyncAutomaticRelease = property("kmp-module-sync.automaticRelease").toString().toBoolean()
 
-group = "io.github.free_appstore.kmp.module_sync.ohos_target.gradle.plugin"
-version = projectVersion
+group = "io.github.free_appstore.kmp_module_sync.ohos_target.gradle.plugin"
+version = kmpModuleSyncVersion
 
 kotlin {
     jvmToolchain(21)
@@ -16,9 +16,9 @@ kotlin {
 gradlePlugin {
     plugins {
         create("kmpModuleSyncOhosTarget") {
-            id = "io.github.free-appstore.kmp.module-sync.ohos-target"
+            id = "io.github.free-appstore.kmp-module-sync.ohos-target"
             displayName = "KMP Module Sync Ohos Target Gradle Plugin"
-            implementationClass = "io.github.free_appstore.kmp.module_sync.ohos_target.gradle.plugin.OhosTargetGradlePlugin"
+            implementationClass = "io.github.free_appstore.kmp_module_sync.ohos_target.gradle.plugin.OhosTargetGradlePlugin"
         }
     }
 }

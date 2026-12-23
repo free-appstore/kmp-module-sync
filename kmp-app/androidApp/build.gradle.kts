@@ -18,7 +18,7 @@ dependencies {
 }
 
 android {
-    namespace = "io.github.free_appstore.kmp.module_sync"
+    namespace = "io.github.free_appstore.kmp_module_sync"
     compileSdk {
         version = release(libs.versions.android.compileSdk.get().toInt()) {
             minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -26,7 +26,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.free_appstore.kmp.module_sync"
+        applicationId = "io.github.free_appstore.kmp_module_sync"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
@@ -57,6 +57,6 @@ android {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "io.github.free_appstore.kmp.module_sync.resources"
+    packageOfResClass = "io.github.free_appstore.kmp_module_sync.resources"
     generateResClass = always
 }

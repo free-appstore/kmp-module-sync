@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.android.multiplatform.library)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
-    id("io.github.free-appstore.kmp.module-sync.source")
+    id("io.github.free-appstore.kmp-module-sync.source")
 }
 
 kotlin {
@@ -32,7 +32,7 @@ kotlin {
     }
 
     android {
-        namespace = "io.github.free_appstore.kmp.module_sync.app.shared"
+        namespace = "io.github.free_appstore.kmp_module_sync.app.shared"
         compileSdk {
             version = release(libs.versions.android.compileSdk.get().toInt()) {
                 minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
@@ -44,6 +44,9 @@ kotlin {
         }
         androidResources {
             enable = true
+        }
+        withHostTest {
+            isIncludeAndroidResources = true
         }
     }
     sourceSets {
@@ -75,7 +78,7 @@ dependencies {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "io.github.free_appstore.kmp.module_sync.shared.resources"
+    packageOfResClass = "io.github.free_appstore.kmp_module_sync.shared.resources"
     nameOfResClass = "SharedRes"
     generateResClass = always
 }

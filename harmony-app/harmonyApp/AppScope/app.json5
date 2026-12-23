@@ -1,6 +1,6 @@
 {
   "app": {
-    "bundleName": "io.github.free_appstore.kmp.module_sync",
+    "bundleName": "io.github.free_appstore.kmp_module_sync",
     "vendor": "example",
     "versionCode": 1000000,
     "versionName": "1.0.0",

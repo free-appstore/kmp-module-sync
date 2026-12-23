@@ -3,11 +3,11 @@ plugins {
     `kotlin-dsl`
 }
 
-val projectVersion = property("project.version").toString()
-val projectAutomaticRelease = property("project.automaticRelease").toString().toBoolean()
+val kmpModuleSyncVersion = property("kmp-module-sync.version").toString()
+val kmpModuleSyncAutomaticRelease = property("kmp-module-sync.automaticRelease").toString().toBoolean()
 
-group = "io.github.free_appstore.kmp.module_sync.util.gradle.plugin"
-version = projectVersion
+group = "io.github.free_appstore.kmp_module_sync.util.gradle.plugin"
+version = kmpModuleSyncVersion
 
 kotlin {
     jvmToolchain(21)

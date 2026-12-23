@@ -2,8 +2,6 @@ rootProject.name = "gradle-plugin"
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
-rootProject.name = "gradle-plugin"
-
 pluginManagement {
     repositories {
         google()

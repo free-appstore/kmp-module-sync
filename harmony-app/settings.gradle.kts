@@ -1,6 +1,6 @@
 @file:Suppress("UnstableApiUsage")
 
-rootProject.name = "harmony-app2"
+rootProject.name = "harmony-app"
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
