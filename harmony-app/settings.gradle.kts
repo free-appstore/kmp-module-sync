@@ -22,4 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-include(":shared")
+include(":shared-bridge")
+include(":multi-test-bridge")

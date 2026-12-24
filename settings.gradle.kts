@@ -43,5 +43,6 @@ includeBuild("idea-plugin")
 
 include(":kmp-app:androidApp")
 include(":kmp-app:desktopApp")
-include(":kmp-app:shared")
 include(":kmp-app:webApp")
+include(":kmp-app:shared")
+include(":kmp-app:multi-test")

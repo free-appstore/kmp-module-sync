@@ -1,10 +1,12 @@
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.intellij.platform)
 }
 
 group = "io.github.free-appstore.kmp-module-sync.idea"
-version = "1.0.0-alpha01"
+version = "1.0.0-alpha02"
 
 repositories {
     mavenCentral()
@@ -15,7 +17,8 @@ repositories {
 
 dependencies {
     intellijPlatform {
-        intellijIdea("2026.3.2")
+        intellijIdea("2026.2.7")
+        testFramework(TestFrameworkType.Platform)
     }
 }
 
@@ -28,7 +31,7 @@ intellijPlatform {
         name = "KMP Module Sync"
         version = project.version.toString()
         ideaVersion {
-            sinceBuild = "263"
+            sinceBuild = "262"
             untilBuild = provider { null }
         }
     }

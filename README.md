@@ -7,7 +7,7 @@
 基于 Kotlin Multiplatform + Compose Multiplatform 的多端项目示例，演示如何让独立的 HarmonyOS (OHOS) 工程复用 KMP 模块的
 `commonMain` 源码。
 
-`kmp-app/shared` 是多端共享代码的唯一来源，通过 Gradle 插件同步到 `harmony-app/shared`，实现 Android / Desktop (JVM) /
+`kmp-app/shared` 是多端共享代码的唯一来源，通过 Gradle 插件同步到 `harmony-app/shared-bridge`，实现 Android / Desktop (JVM) /
 iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
 
 ## Compose on All
@@ -22,7 +22,7 @@ iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
 
 | 模块         | 作用                                                                                                                                                                                                                             |
 |--------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `shared`     | KMP 共享模块（Android、Desktop、iOS、Web），`commonMain` 是共享代码的唯一来源，含各平台实现、`ohosMain`（OHOS 平台实现与 cinterop）及 Compose 资源。应用 `source` 插件将 `commonMain`/`commonTest` 同步到 `harmony-app/shared`。 |
+| `shared`     | KMP 共享模块（Android、Desktop、iOS、Web），`commonMain` 是共享代码的唯一来源，含各平台实现、`ohosMain`（OHOS 平台实现与 cinterop）及 Compose 资源。应用 `source` 插件将 `commonMain`/`commonTest` 同步到 `harmony-app/shared-bridge`。 |
 | `androidApp` | Android 原生应用入口。                                                                                                                                                                                                           |
 | `desktopApp` | Desktop (JVM) 原生应用入口（Compose Desktop）。                                                                                                                                                                                  |
 | `iosApp`     | iOS 原生应用入口（Xcode 工程）。                                                                                                                                                                                                 |
@@ -69,7 +69,7 @@ iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
 5. 在 kmp 源代码模块中添加 `io.github.free-appstore.kmp-module-sync.source` Gradle 插件，在 ohos 胶水模块中添加
    `io.github.free_appstore.kmp_module_sync.ohos_target` Gradle 插件
 6. kmp 官方模块的具体配置请参考 [build.gradle.kts](kmp-app/shared/build.gradle.kts)
-7. ohos 胶水模块的具体配置请参考 [build.gradle.kts](harmony-app/shared/build.gradle.kts)
+7. ohos 胶水模块的具体配置请参考 [build.gradle.kts](harmony-app/shared-bridge/build.gradle.kts)
 8. 建议将以下文件或目录添加至 .gitignore，不需要上传 git
 
    因为他们通过 `publishDebugBinariesToHarmonyApp` / `publishReleaseBinariesToHarmonyApp` 任务自动生成

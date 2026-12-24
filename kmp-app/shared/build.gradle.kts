@@ -84,5 +84,5 @@ compose.resources {
 }
 
 moduleSyncSource {
-    targetProjectPath = "../../harmony-app/shared"
+    targetProjectPath = "../../harmony-app/shared-bridge"
 }

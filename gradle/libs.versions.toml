@@ -1,8 +1,8 @@
 [versions]
-agp = "9.3.3"
+agp = "9.1.1"
 android-compileSdk = "37"
 android-compileSdkMinor = "1"
-android-minSdk = "24"
+android-minSdk = "26"
 android-targetSdk = "37"
 androidx-activity = "1.12.1"
 androidx-lifecycle = "2.11.0"
@@ -93,4 +93,14 @@ shared-common = [
 ]
 shared-common-test = [
     'kotlin-test'
+]
+multi-test-common = [
+    'compose-runtime',
+    'compose-foundation',
+    'compose-material3',
+    'compose-ui',
+    'compose-components-resources',
+    'compose-ui-tooling-preview',
+    'androidx-lifecycle-runtime-compose',
+    'androidx-lifecycle-viewmodel-compose'
 ]

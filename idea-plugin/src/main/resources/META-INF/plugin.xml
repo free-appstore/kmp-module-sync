@@ -9,9 +9,10 @@
 
     <extensions defaultExtensionNs="com.intellij">
         <toolWindow
-                id="KMP Module Sync"
-                anchor="right"
-                icon="/icons/kmpModuleSync.svg"
-                factoryClass="io.github.free_appstore.kmp_module_sync.idea.toolwindow.SyncToolWindowFactory"/>
+            id="KMP 模块同步"
+            anchor="right"
+            icon="/icons/kmpModuleSync.svg"
+            factoryClass="io.github.free_appstore.kmp_module_sync.idea.toolwindow.SyncToolWindowFactory" />
+        <notificationGroup id="KMP Module Sync" displayType="BALLOON" />
     </extensions>
 </idea-plugin>

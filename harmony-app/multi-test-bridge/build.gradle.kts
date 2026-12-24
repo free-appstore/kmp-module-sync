@@ -31,25 +31,21 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.bundles.harmony.bridge.common)
-        }
-        commonTest.dependencies {
-            implementation(libs.bundles.harmony.bridge.common.test)
+            implementation(libs.bundles.multi.test.bridge.common)
         }
         ohosMain.dependencies {
-            implementation(libs.bundles.harmony.bridge.ohos)
-            api(libs.bundles.harmony.bridge.ohos.api)
+            api(libs.bundles.multi.test.bridge.ohos.api)
         }
     }
 }
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "io.github.free_appstore.kmp_module_sync.shared.resources"
-    nameOfResClass = "SharedRes"
+    packageOfResClass = "io.github.free_appstore.kmp_module_sync.multi_test.resources"
+    nameOfResClass = "MultiTestRes"
     generateResClass = always
 }
 
 moduleSyncOhosTarget {
-    sourceProjectPath = "../../kmp-app/shared"
+    sourceProjectPath = "../../kmp-app/multi-test"
 }

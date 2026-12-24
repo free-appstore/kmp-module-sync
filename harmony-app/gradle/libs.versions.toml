@@ -30,14 +30,14 @@ compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 
 [bundles]
-harmony-bridge-ohos = [
+shared-bridge-ohos = [
     'ktor-client-curl'
 ]
-harmony-bridge-ohos-api = [
+shared-bridge-ohos-api = [
     'compose-multiplatform-export'
 ]
 
-harmony-bridge-common = [
+shared-bridge-common = [
     'kotlinx-coroutines-core',
     'compose-runtime',
     'compose-foundation',
@@ -52,6 +52,23 @@ harmony-bridge-common = [
     'coil-network-ktor3'
 ]
 
-harmony-bridge-common-test = [
+shared-bridge-common-test = [
     'kotlin-test'
+]
+
+multi-test-bridge-ohos-api = [
+    'compose-multiplatform-export'
+]
+
+multi-test-bridge-common = [
+    'kotlinx-coroutines-core',
+    'compose-runtime',
+    'compose-foundation',
+    'compose-material3',
+    'compose-ui',
+    'compose-components-resources',
+    'compose-ui-tooling-preview',
+    'androidx-lifecycle-viewmodel',
+    'androidx-lifecycle-runtime-compose',
+    'androidx-lifecycle-viewmodel-compose'
 ]
