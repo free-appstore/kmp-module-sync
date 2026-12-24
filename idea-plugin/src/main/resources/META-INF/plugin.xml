@@ -1,0 +1,17 @@
+<idea-plugin>
+    <id>io.github.free-appstore.kmp-module-sync.idea</id>
+    <name>KMP Module Sync</name>
+    <vendor url="https://github.com/free-appstore">free-appstore</vendor>
+    <description>
+        <![CDATA[KMP Module Sync IDEA plugin. Provides a sync tool window in the sidebar for KMP module syncing.]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow
+                id="KMP Module Sync"
+                anchor="right"
+                icon="/icons/kmpModuleSync.svg"
+                factoryClass="io.github.free_appstore.kmp_module_sync.idea.toolwindow.SyncToolWindowFactory"/>
+    </extensions>
+</idea-plugin>

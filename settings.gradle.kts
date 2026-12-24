@@ -39,6 +39,7 @@ plugins {
 
 includeBuild("harmony-app")
 includeBuild("gradle-plugin")
+includeBuild("idea-plugin")
 
 include(":kmp-app:androidApp")
 include(":kmp-app:desktopApp")
