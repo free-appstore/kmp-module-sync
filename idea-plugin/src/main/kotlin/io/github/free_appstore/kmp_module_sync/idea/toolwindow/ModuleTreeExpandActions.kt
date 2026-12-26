@@ -6,44 +6,92 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.ui.tree.TreeUtil
+import javax.swing.tree.TreeModel
+import javax.swing.tree.TreePath
 
 /**
- * 展开全部节点。
+ * 展开选中节点及其下面的全部内容。
  */
-internal class ModuleExpandAllAction(
+internal class ModuleExpandSelectedAction(
     private val tree: Tree
 ) : DumbAwareAction() {
 
     init {
         templatePresentation.icon = AllIcons.Actions.Expandall
-        templatePresentation.text = "展开全部"
-        templatePresentation.description = "展开全部"
+        templatePresentation.text = "展开选中"
+        templatePresentation.description = "展开选中节点下面的全部内容"
     }
 
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
 
+    override fun update(e: AnActionEvent) {
+        e.presentation.isEnabled = hasExpandableSelection(tree)
+    }
+
     override fun actionPerformed(e: AnActionEvent) {
-        TreeUtil.expandAll(tree)
+        expandSelected(tree)
     }
 }
 
 /**
- * 折叠全部节点。
+ * 折叠选中节点及其下面的全部内容。
  */
-internal class ModuleCollapseAllAction(
+internal class ModuleCollapseSelectedAction(
     private val tree: Tree
 ) : DumbAwareAction() {
 
     init {
         templatePresentation.icon = AllIcons.Actions.Collapseall
-        templatePresentation.text = "折叠全部"
-        templatePresentation.description = "折叠全部"
+        templatePresentation.text = "折叠选中"
+        templatePresentation.description = "折叠选中节点下面的全部内容"
     }
 
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
 
+    override fun update(e: AnActionEvent) {
+        e.presentation.isEnabled = hasExpandableSelection(tree)
+    }
+
     override fun actionPerformed(e: AnActionEvent) {
-        val paths = (0 until tree.rowCount).mapNotNull { tree.getPathForRow(it) }
-        paths.asReversed().forEach { tree.collapsePath(it) }
+        collapseSelected(tree)
+    }
+}
+
+private fun hasExpandableSelection(tree: Tree): Boolean {
+    val selectedPath = tree.selectionPath ?: return false
+    val selectedNode = selectedPath.lastPathComponent ?: return false
+    return tree.model.getChildCount(selectedNode) > 0
+}
+
+internal fun expandSelected(tree: Tree) {
+    val selectedPath = tree.selectionPath ?: return
+    val paths = collectSubtreePaths(tree.model, selectedPath)
+    if (paths.isNotEmpty()) {
+        TreeUtil.expandPaths(tree, paths)
+    }
+    tree.scrollPathToVisible(selectedPath)
+}
+
+internal fun collapseSelected(tree: Tree) {
+    val selectedPath = tree.selectionPath ?: return
+    val paths = collectSubtreePaths(tree.model, selectedPath)
+    paths.asReversed().forEach { tree.collapsePath(it) }
+    tree.scrollPathToVisible(selectedPath)
+}
+
+private fun collectSubtreePaths(model: TreeModel, path: TreePath): List<TreePath> {
+    val paths = mutableListOf<TreePath>()
+    collectSubtreePaths(model, path, paths)
+    return paths
+}
+
+private fun collectSubtreePaths(model: TreeModel, path: TreePath, paths: MutableList<TreePath>) {
+    val node = path.lastPathComponent ?: return
+    val childCount = model.getChildCount(node)
+    if (childCount == 0) return
+    paths.add(path)
+    for (index in 0 until childCount) {
+        val child = model.getChild(node, index)
+        collectSubtreePaths(model, path.pathByAddingChild(child), paths)
     }
 }

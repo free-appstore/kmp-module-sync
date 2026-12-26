@@ -20,6 +20,7 @@ dependencies {
         intellijIdea("2026.2.7")
         testFramework(TestFrameworkType.Platform)
     }
+    testImplementation("junit:junit:4.13.2")
 }
 
 kotlin {

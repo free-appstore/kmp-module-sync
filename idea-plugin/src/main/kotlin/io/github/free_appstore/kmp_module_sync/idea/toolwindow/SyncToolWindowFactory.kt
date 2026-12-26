@@ -2,18 +2,27 @@ package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.SimpleToolWindowPanel
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.content.ContentFactory
 import com.intellij.ui.treeStructure.Tree
+import com.intellij.util.Alarm
 import io.github.free_appstore.kmp_module_sync.idea.module.DependencyGroup
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModule
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModulePairing
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModuleScanner
+import io.github.free_appstore.kmp_module_sync.idea.settings.KmpModuleSyncSettings
 import java.awt.BorderLayout
+import java.nio.file.Path
+import java.util.concurrent.atomic.AtomicReference
 import javax.swing.JComponent
 import javax.swing.JPanel
 import javax.swing.event.TreeExpansionEvent
@@ -28,7 +37,7 @@ import javax.swing.tree.TreePath
  * 以树形结构展示 source 与 ohos-target 两两配对的模块及其按 group 聚合的 commonMain
  * 依赖版本对比，右键配对模块可执行同步与发布操作。
  */
-internal class SyncToolWindowFactory : ToolWindowFactory {
+internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
 
     /**
      * 创建工具窗口内容。
@@ -51,22 +60,64 @@ internal class SyncToolWindowFactory : ToolWindowFactory {
                 invalidateTreeLayout(tree, renderer)
             }
         })
-        var groupDependencies = true
+        val settings = KmpModuleSyncSettings.getInstance()
+        val watchedPaths = AtomicReference<List<Path>>(emptyList())
+        fun refreshTree(groupDependencies: Boolean = settings.groupDependencies) {
+            val modules = updateModulesTree(tree, project, groupDependencies)
+            watchedPaths.set(ModuleSyncStatusWatcher.collectWatchedPaths(modules))
+        }
         tree.addMouseListener(
             ModuleContextMenu(tree, project) {
-                updateModulesTree(tree, project, groupDependencies)
+                refreshTree()
             }
         )
         tree.addMouseListener(DependencyVersionDoubleClickHandler(tree, project))
         val refreshAction = ModuleRefreshAction(project) {
-            updateModulesTree(tree, project, groupDependencies)
+            refreshTree()
         }
         val settingsAction = ModuleSettingsAction(
             tree = tree,
-            isGroupDependencies = { groupDependencies },
+            project = project,
+            isGroupDependencies = { settings.groupDependencies },
             onGroupDependenciesChanged = { selected ->
-                groupDependencies = selected
-                updateModulesTree(tree, project, groupDependencies)
+                settings.groupDependencies = selected
+            }
+        )
+        val statusRefreshAlarm = Alarm(Alarm.ThreadToUse.SWING_THREAD, project)
+        val messageBusConnection = ApplicationManager.getApplication().messageBus.connect(project)
+        messageBusConnection.subscribe(
+            KmpModuleSyncSettings.GROUP_DEPENDENCIES_CHANGED,
+            object : KmpModuleSyncSettings.GroupDependenciesListener {
+                override fun groupDependenciesChanged(enabled: Boolean) {
+                    refreshTree(enabled)
+                }
+            }
+        )
+        messageBusConnection.subscribe(
+            VirtualFileManager.VFS_CHANGES,
+            object : BulkFileListener {
+                override fun after(events: List<VFileEvent>) {
+                    if (project.isDisposed) return
+                    val currentWatchedPaths = watchedPaths.get()
+                    if (currentWatchedPaths.isEmpty()) return
+                    val relevant = events.any { event ->
+                        val eventPath = runCatching {
+                            Path.of(event.path).normalize()
+                        }.getOrNull()
+                        eventPath != null &&
+                            ModuleSyncStatusWatcher.isRelevantPathChange(eventPath, currentWatchedPaths)
+                    }
+                    if (!relevant) return
+                    statusRefreshAlarm.cancelAllRequests()
+                    statusRefreshAlarm.addRequest(
+                        {
+                            if (!project.isDisposed) {
+                                ModuleSyncStatusWatcher.refreshSyncStatuses(tree)
+                            }
+                        },
+                        STATUS_REFRESH_DELAY_MS.toLong()
+                    )
+                }
             }
         )
         val panel = SimpleToolWindowPanel(true, true)
@@ -79,8 +130,8 @@ internal class SyncToolWindowFactory : ToolWindowFactory {
         val settingsToolbar = ActionManager.getInstance().createActionToolbar(
             "KmpModuleSyncToolWindowRight",
             DefaultActionGroup().apply {
-                add(ModuleExpandAllAction(tree))
-                add(ModuleCollapseAllAction(tree))
+                add(ModuleExpandSelectedAction(tree))
+                add(ModuleCollapseSelectedAction(tree))
                 add(settingsAction)
             },
             true
@@ -94,7 +145,7 @@ internal class SyncToolWindowFactory : ToolWindowFactory {
         panel.toolbar = toolbarPanel
         @Suppress("UsePropertyAccessSyntax")
         panel.setContent(ScrollPaneFactory.createScrollPane(tree))
-        updateModulesTree(tree, project, groupDependencies)
+        refreshTree()
         return panel
     }
 
@@ -120,7 +171,7 @@ internal class SyncToolWindowFactory : ToolWindowFactory {
         val modules = SyncModuleScanner.scan(project)
         val root = DefaultMutableTreeNode()
         SyncModulePairing.pair(modules).forEach { pair ->
-            val pairNode = PairTreeNode(pair)
+            val pairNode = PairTreeNode(pair, ModuleSyncStatusEvaluator.evaluate(pair))
             val pairTree = DefaultMutableTreeNode(pairNode)
             if (groupDependencies) {
                 pair.pluginGroup?.let { pluginGroup ->
@@ -228,5 +279,9 @@ internal class SyncToolWindowFactory : ToolWindowFactory {
             }
         }
         visit(root, emptyList(), listOf(root))
+    }
+
+    private companion object {
+        private const val STATUS_REFRESH_DELAY_MS = 200
     }
 }

@@ -2,8 +2,12 @@ package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
 import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.*
+import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.DumbAwareAction
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.IconLoader
 import com.intellij.ui.treeStructure.Tree
+import io.github.free_appstore.kmp_module_sync.idea.settings.KmpModuleSyncConfigurable
 import java.awt.event.MouseEvent
 
 /**
@@ -11,14 +15,15 @@ import java.awt.event.MouseEvent
  */
 internal class ModuleSettingsAction(
     private val tree: Tree,
+    private val project: Project,
     private val isGroupDependencies: () -> Boolean,
     private val onGroupDependenciesChanged: (Boolean) -> Unit
 ) : DumbAwareAction() {
 
     init {
         templatePresentation.icon = AllIcons.General.Settings
-        templatePresentation.text = "KMP 模块同步设置"
-        templatePresentation.description = "KMP 模块同步设置"
+        templatePresentation.text = "KMP Module Sync 设置"
+        templatePresentation.description = "KMP Module Sync 设置"
     }
 
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
@@ -37,8 +42,25 @@ internal class ModuleSettingsAction(
                 onGroupDependenciesChanged(state)
             }
         }
+        val openSettingsAction = object : DumbAwareAction() {
+            init {
+                templatePresentation.icon =
+                    IconLoader.getIcon("/icons/kmpModuleSettings.svg", ModuleSettingsAction::class.java)
+                templatePresentation.text = "KMP Module Sync 设置"
+                templatePresentation.description = "打开 KMP Module Sync 设置"
+            }
+
+            override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
+            override fun actionPerformed(e: AnActionEvent) {
+                ShowSettingsUtil.getInstance()
+                    .showSettingsDialog(project, KmpModuleSyncConfigurable::class.java)
+            }
+        }
         val actionGroup = DefaultActionGroup().apply {
             add(toggleAction)
+            addSeparator()
+            add(openSettingsAction)
         }
         val popupMenu = ActionManager.getInstance().createActionPopupMenu(
             ActionPlaces.TOOLWINDOW_POPUP,

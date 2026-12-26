@@ -91,15 +91,15 @@ internal object SyncModuleScanner {
     private fun parseModule(projectDirectory: VirtualFile, buildFile: VirtualFile): SyncModule? {
         val buildText = runCatching { VfsUtilCore.loadText(buildFile) }.getOrNull() ?: return null
         val pluginsBlock = findTopLevelBlock(buildText, "plugins")
-        val plugins = detectAppliedPlugins(pluginsBlock)
-        if (plugins.isEmpty()) return null
         val moduleDirectory = buildFile.parent ?: return null
-        val relativePath = VfsUtilCore.getRelativePath(moduleDirectory, projectDirectory, '/')
-            ?.takeIf { it.isNotBlank() }
-            ?: moduleDirectory.name
         val catalog = findVersionCatalog(projectDirectory, moduleDirectory)
             ?.let { VersionCatalog.parse(it) }
             ?: VersionCatalog.EMPTY
+        val plugins = detectAppliedPlugins(pluginsBlock, catalog)
+        if (plugins.isEmpty()) return null
+        val relativePath = VfsUtilCore.getRelativePath(moduleDirectory, projectDirectory, '/')
+            ?.takeIf { it.isNotBlank() }
+            ?: moduleDirectory.name
         val dependencies = parseSourceSetDependencies(
             buildText,
             buildFile.path,
@@ -137,12 +137,27 @@ internal object SyncModuleScanner {
         return pattern.find(blockText)?.groupValues?.get(1)
     }
 
-    private fun detectAppliedPlugins(pluginsBlock: TextBlock?): List<SyncGradlePlugin> {
+    private fun detectAppliedPlugins(
+        pluginsBlock: TextBlock?,
+        catalog: VersionCatalog
+    ): List<SyncGradlePlugin> {
         val blockText = pluginsBlock?.text ?: return emptyList()
-        val appliedPluginIds = PLUGIN_ID_CALL.findAll(blockText)
+        return detectAppliedSyncPlugins(blockText, catalog)
+    }
+
+    internal fun detectAppliedSyncPlugins(
+        pluginsBlockText: String,
+        catalog: VersionCatalog
+    ): List<SyncGradlePlugin> {
+        val appliedPluginIds = mutableSetOf<String>()
+        PLUGIN_ID_CALL.findAll(pluginsBlockText)
             .filter { it.groupValues[2].isBlank() }
-            .map { it.groupValues[1] }
-            .toSet()
+            .mapTo(appliedPluginIds) { it.groupValues[1] }
+        PLUGIN_ALIAS_CALL.findAll(pluginsBlockText)
+            .filter { it.groupValues[2].isBlank() }
+            .forEach { match ->
+                catalog.resolvePlugin(match.groupValues[1])?.id?.let { appliedPluginIds.add(it) }
+            }
         return SyncGradlePlugin.entries.filter { it.pluginId in appliedPluginIds }
     }
 

@@ -59,13 +59,25 @@ internal class ModuleContextMenu(
         return DefaultActionGroup().apply {
             add(
                 createAction(
-                    text = "同步公共源集至目标模块",
+                    text = "同步公共源集至目标",
                     icon = AllIcons.Actions.Refresh,
                     enabled = pair.source != null
                 ) {
                     pair.source?.let { source ->
-                        onSyncRequested()
-                        SyncTaskRunner.syncCommonToTarget(project, source)
+                        SyncTaskRunner.syncCommonToTarget(project, source) {
+                            onSyncRequested()
+                        }
+                    }
+                }
+            )
+            add(
+                createAction(
+                    text = "前往目标源集目录",
+                    icon = AllIcons.Nodes.Module,
+                    enabled = pair.target != null
+                ) {
+                    pair.target?.let { target ->
+                        TargetSourceSetNavigator.open(project, target)
                     }
                 }
             )
@@ -83,6 +95,29 @@ internal class ModuleContextMenu(
                     }
                 )
             }
+            addSeparator()
+            add(
+                createAction(
+                    text = "前往 source 模块",
+                    icon = AllIcons.Nodes.Module,
+                    enabled = pair.source != null
+                ) {
+                    pair.source?.let { source ->
+                        ModuleDirectoryNavigator.open(project, source)
+                    }
+                }
+            )
+            add(
+                createAction(
+                    text = "前往 ohos-target 模块",
+                    icon = AllIcons.Nodes.Module,
+                    enabled = pair.target != null
+                ) {
+                    pair.target?.let { target ->
+                        ModuleDirectoryNavigator.open(project, target)
+                    }
+                }
+            )
         }
     }
 
@@ -90,8 +125,8 @@ internal class ModuleContextMenu(
         DefaultActionGroup().apply {
             add(
                 createAction(
-                    text = "前往 source 依赖配置",
-                    icon = AllIcons.Actions.Attach,
+                    text = "编辑 source 依赖版本",
+                    icon = AllIcons.Actions.Edit,
                     enabled = dependency.sourceLocation != null
                 ) {
                     dependency.sourceLocation?.let { SourceLocationNavigator.open(project, it) }
@@ -99,8 +134,8 @@ internal class ModuleContextMenu(
             )
             add(
                 createAction(
-                    text = "前往 ohos-target 依赖配置",
-                    icon = AllIcons.Actions.Attach,
+                    text = "编辑 ohos-target 依赖版本",
+                    icon = AllIcons.Actions.Edit,
                     enabled = dependency.targetLocation != null
                 ) {
                     dependency.targetLocation?.let { SourceLocationNavigator.open(project, it) }

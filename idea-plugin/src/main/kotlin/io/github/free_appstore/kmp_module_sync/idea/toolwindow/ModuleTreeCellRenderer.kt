@@ -5,6 +5,7 @@ import com.intellij.openapi.util.IconLoader
 import com.intellij.ui.ColoredTreeCellRenderer
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.tree.TreeUtil
 import io.github.free_appstore.kmp_module_sync.idea.module.DependencyGroup
 import io.github.free_appstore.kmp_module_sync.idea.module.SourceLocation
@@ -111,7 +112,16 @@ internal class ModuleTreeCellRenderer : ColoredTreeCellRenderer() {
         if (target != null) {
             g.color = foreground
             g.drawString(target.relativePath, x, baseline)
+            x += metrics.stringWidth(target.relativePath)
         }
+        val status = node.syncStatus
+        x += STATUS_GAP
+        g.color = if (status == ModuleSyncStatus.UNSYNCED) {
+            UIUtil.getInactiveTextColor()
+        } else {
+            foreground
+        }
+        g.drawString(status.label, x, baseline)
     }
 
     private fun paintDependency(g: Graphics2D, node: DependencyVersionTreeNode) {
@@ -282,6 +292,8 @@ internal class ModuleTreeCellRenderer : ColoredTreeCellRenderer() {
             if (target != null) {
                 width += metrics.stringWidth(target.relativePath)
             }
+            width += STATUS_GAP + metrics.stringWidth(pair.syncStatus.label)
+            height = maxOf(height, metrics.height)
             return Dimension(width, height)
         }
         val dependency = dependencyNode
@@ -304,6 +316,7 @@ internal class ModuleTreeCellRenderer : ColoredTreeCellRenderer() {
     }
 
     companion object {
+        private val STATUS_GAP = JBUI.scale(12)
         private val PAIR_ARROW_ICON = AllIcons.Actions.Forward
         private val MODULE_SYNC = AllIcons.Nodes.Module
         private val GRADLE_ICON =

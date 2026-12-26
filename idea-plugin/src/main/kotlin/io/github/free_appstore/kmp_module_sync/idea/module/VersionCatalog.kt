@@ -94,6 +94,12 @@ internal class VersionCatalog private constructor(
             return parse(text, catalogFile.path)
         }
 
+        /**
+         * 从版本目录文本解析版本目录信息。
+         */
+        internal fun parseText(text: String, filePath: String? = null): VersionCatalog =
+            parse(text, filePath)
+
         private fun parse(text: String, filePath: String?): VersionCatalog {
             val versions = mutableMapOf<String, String>()
             val versionLines = mutableMapOf<String, Int>()

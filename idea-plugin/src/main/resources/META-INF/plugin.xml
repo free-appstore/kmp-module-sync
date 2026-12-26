@@ -8,11 +8,20 @@
     <depends>com.intellij.modules.platform</depends>
 
     <extensions defaultExtensionNs="com.intellij">
+        <applicationService
+            serviceImplementation="io.github.free_appstore.kmp_module_sync.idea.settings.KmpModuleSyncSettings" />
+        <applicationConfigurable
+            parentId="tools"
+            displayName="KMP Module Sync"
+            id="io.github.free_appstore.kmp_module_sync.settings"
+            instance="io.github.free_appstore.kmp_module_sync.idea.settings.KmpModuleSyncConfigurable" />
         <toolWindow
-            id="KMP 模块同步"
+            id="KMP Module Sync"
             anchor="right"
             icon="/icons/kmpModuleSync.svg"
             factoryClass="io.github.free_appstore.kmp_module_sync.idea.toolwindow.SyncToolWindowFactory" />
         <notificationGroup id="KMP Module Sync" displayType="BALLOON" />
+        <moduleBuilder
+            builderClass="io.github.free_appstore.kmp_module_sync.idea.wizard.KotlinMultiplatformOhosModuleBuilder" />
     </extensions>
 </idea-plugin>

@@ -1,6 +1,7 @@
 package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
 import com.intellij.icons.AllIcons
+import com.intellij.ide.actions.SynchronizeCurrentFileAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
@@ -9,7 +10,7 @@ import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.SystemInfo
-import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.util.IconUtil
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModule
 import java.awt.Color
@@ -49,14 +50,19 @@ internal object SyncTaskRunner {
     /**
      * 执行 source 模块的 `:syncCommonToTarget` 任务。
      */
-    fun syncCommonToTarget(project: Project, sourceModule: SyncModule) {
+    fun syncCommonToTarget(
+        project: Project,
+        sourceModule: SyncModule,
+        onSuccess: () -> Unit = {}
+    ) {
         runGradleTask(
             project = project,
             module = sourceModule,
             taskName = SYNC_TASK_NAME,
-            title = "同步公共源集至目标模块",
+            title = "同步公共源集至目标",
             successMessage = "同步成功",
-            failureMessage = "同步失败"
+            failureMessage = "同步失败",
+            onSuccess = onSuccess
         )
     }
 
@@ -84,7 +90,8 @@ internal object SyncTaskRunner {
         taskName: String,
         title: String,
         successMessage: String,
-        failureMessage: String
+        failureMessage: String,
+        onSuccess: () -> Unit = {}
     ) {
         val basePath = project.basePath
         val wrapper = basePath?.let(::findGradleWrapper)
@@ -101,11 +108,11 @@ internal object SyncTaskRunner {
                     LOG.warn("Failed to execute Gradle task: $taskPath", exception)
                     null
                 }
-                if (exitCode == 0) {
-                    refreshProjectFiles()
-                }
                 ApplicationManager.getApplication().invokeLater {
                     if (exitCode == 0) {
+                        reloadProjectFromDisk(project)
+                        runCatching { onSuccess() }
+                            .onFailure { LOG.warn("Failed to handle Gradle task success callback", it) }
                         notify(project, successMessage, NotificationType.INFORMATION)
                     } else {
                         notify(project, failureMessage, NotificationType.ERROR)
@@ -162,13 +169,18 @@ internal object SyncTaskRunner {
     }
 
     /**
-     * 任务完成后刷新 VFS，让生成或发布到目标目录的文件在项目视图中显示出来。
+     * 任务完成后在 EDT 上执行与“Reload from Disk”等价的刷新，
+     * 强制重新扫描项目目录，让同步生成的新目录和文件立即出现在项目视图中。
      */
-    private fun refreshProjectFiles() {
-        runCatching {
-            VirtualFileManager.getInstance().syncRefresh()
-        }.onFailure { exception ->
-            LOG.warn("Failed to refresh project files after Gradle task", exception)
+    internal fun reloadProjectFromDisk(project: Project) {
+        val basePath = project.basePath ?: return
+        try {
+            val projectRoot = LocalFileSystem.getInstance().findFileByPath(basePath)
+                ?: LocalFileSystem.getInstance().refreshAndFindFileByPath(basePath)
+                ?: return
+            SynchronizeCurrentFileAction.synchronizeFiles(listOf(projectRoot), project, true)
+        } catch (exception: Exception) {
+            LOG.warn("Failed to reload project files from disk after Gradle task", exception)
         }
     }
 
