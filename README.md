@@ -13,7 +13,7 @@ iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
 
 <figure style="margin: 0;">
     <figcaption style="margin-bottom: 8px;">运行预览</figcaption>
-    <img src="readme/compose-on-all.jpg" alt="generator" style="height: 400px; width: auto;">
+    <img src="readme/compose-on-all.jpg" alt="generator" style="height: 300px; width: auto;">
 </figure>
 
 从左到右分别是：ohos(harmony), ios, android, desktop(JVM), web
@@ -23,11 +23,11 @@ iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
 <div style="display: flex; gap: 16px; align-items: flex-start;">
     <figure style="margin: 0;">
         <figcaption style="margin-bottom: 8px;">生成器</figcaption>
-        <img src="readme/generator.jpg" alt="generator" style="height: 400px; width: auto;">
+        <img src="readme/generator.jpg" alt="generator" style="height: 300px; width: auto;">
     </figure>
     <figure style="margin: 0;">
         <figcaption style="margin-bottom: 8px;">工具窗口</figcaption>
-        <img src="readme/tool_window.jpg" alt="tool_window" style="height: 400px; width: auto;">
+        <img src="readme/tool_window.jpg" alt="tool_window" style="height: 300px; width: auto;">
     </figure>
 </div>
 
