@@ -11,19 +11,25 @@
 (JVM) /
 iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
 
-![compose-on-all.png](readme/compose-on-all.jpg)
+<figure style="margin: 0;">
+    <figcaption style="margin-bottom: 8px;">运行预览</figcaption>
+    <img src="readme/compose-on-all.jpg" alt="generator" style="height: 400px; width: auto;">
+</figure>
 
 从左到右分别是：ohos(harmony), ios, android, desktop(JVM), web
 
 ## IDEA 插件
 
-### 生成器
-
-![generator.jpg](readme/generator.jpg)
-
-### 工具窗口
-
-![tool_window.jpg](readme/tool_window.jpg)
+<div style="display: flex; gap: 16px; align-items: flex-start;">
+    <figure style="margin: 0;">
+        <figcaption style="margin-bottom: 8px;">生成器</figcaption>
+        <img src="readme/generator.jpg" alt="generator" style="height: 400px; width: auto;">
+    </figure>
+    <figure style="margin: 0;">
+        <figcaption style="margin-bottom: 8px;">工具窗口</figcaption>
+        <img src="readme/tool_window.jpg" alt="tool_window" style="height: 400px; width: auto;">
+    </figure>
+</div>
 
 ## 模块说明
 
