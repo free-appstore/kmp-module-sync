@@ -7,26 +7,35 @@
 基于 Kotlin Multiplatform + Compose Multiplatform 的多端项目示例，演示如何让独立的 HarmonyOS (OHOS) 工程复用 KMP 模块的
 `commonMain` 源码。
 
-`kmp-app/shared` 是多端共享代码的唯一来源，通过 Gradle 插件同步到 `harmony-app/shared-bridge`，实现 Android / Desktop (JVM) /
+`kmp-app/shared` 是多端共享代码的唯一来源，通过 Gradle 插件同步到 `harmony-app/shared-bridge`，实现 Android / Desktop
+(JVM) /
 iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
-
-## Compose on All
 
 ![compose-on-all.png](readme/compose-on-all.jpg)
 
 从左到右分别是：ohos(harmony), ios, android, desktop(JVM), web
 
+## IDEA 插件
+
+### 生成器
+
+![generator.jpg](readme/generator.jpg)
+
+### 工具窗口
+
+![tool_window.jpg](readme/tool_window.jpg)
+
 ## 模块说明
 
 ### `kmp-app`
 
-| 模块         | 作用                                                                                                                                                                                                                             |
-|--------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 模块         | 作用                                                                                                                                                                                                                                    |
+|--------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `shared`     | KMP 共享模块（Android、Desktop、iOS、Web），`commonMain` 是共享代码的唯一来源，含各平台实现、`ohosMain`（OHOS 平台实现与 cinterop）及 Compose 资源。应用 `source` 插件将 `commonMain`/`commonTest` 同步到 `harmony-app/shared-bridge`。 |
-| `androidApp` | Android 原生应用入口。                                                                                                                                                                                                           |
-| `desktopApp` | Desktop (JVM) 原生应用入口（Compose Desktop）。                                                                                                                                                                                  |
-| `iosApp`     | iOS 原生应用入口（Xcode 工程）。                                                                                                                                                                                                 |
-| `webApp`     | Web 原生应用入口（JS / WasmJS）。                                                                                                                                                                                                |
+| `androidApp` | Android 原生应用入口。                                                                                                                                                                                                                  |
+| `desktopApp` | Desktop (JVM) 原生应用入口（Compose Desktop）。                                                                                                                                                                                         |
+| `iosApp`     | iOS 原生应用入口（Xcode 工程）。                                                                                                                                                                                                        |
+| `webApp`     | Web 原生应用入口（JS / WasmJS）。                                                                                                                                                                                                       |
 
 ### `harmony-app`
 
