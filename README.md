@@ -11,25 +11,27 @@
 (JVM) /
 iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
 
-<figure style="margin: 0;">
-    <figcaption style="margin-bottom: 8px;">运行预览</figcaption>
-    <img src="readme/compose-on-all.jpg" alt="generator" style="height: 300px; width: auto;">
-</figure>
+<td style="vertical-align: top; padding-right: 16px;">
+  <figcaption style="margin-bottom: 8px;">生成器</figcaption>
+  <img src="readme/compose-on-all.jpg" alt="generator" height="300">
+</td>
 
 从左到右分别是：ohos(harmony), ios, android, desktop(JVM), web
 
 ## IDEA 插件
 
-<div style="display: flex; gap: 16px; align-items: flex-start;">
-    <figure style="margin: 0;">
-        <figcaption style="margin-bottom: 8px;">生成器</figcaption>
-        <img src="readme/generator.jpg" alt="generator" style="height: 300px; width: auto;">
-    </figure>
-    <figure style="margin: 0;">
-        <figcaption style="margin-bottom: 8px;">工具窗口</figcaption>
-        <img src="readme/tool_window.jpg" alt="tool_window" style="height: 300px; width: auto;">
-    </figure>
-</div>
+<table>
+  <tr>
+    <td style="vertical-align: top; padding-right: 16px;">
+      <figcaption style="margin-bottom: 8px;">生成器</figcaption>
+      <img src="readme/generator.jpg" alt="generator" height="300">
+    </td>
+    <td style="vertical-align: top;">
+      <figcaption style="margin-bottom: 8px;">工具窗口</figcaption>
+      <img src="readme/tool_window.jpg" alt="tool_window" height="300">
+    </td>
+  </tr>
+</table>
 
 ## 模块说明
 
