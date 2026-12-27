@@ -13,10 +13,13 @@ internal sealed interface ModuleTreeNode {
 
 /**
  * source / ohos-target 配对节点。
+ *
+ * [syncStatus] 为 commonMain 的同步状态，[testSyncStatus] 为 commonTest 的同步状态。
  */
 internal data class PairTreeNode(
     val pair: SyncModulePair,
-    val syncStatus: ModuleSyncStatus = ModuleSyncStatus.UNSYNCED
+    val syncStatus: ModuleSyncStatus = ModuleSyncStatus.UNSYNCED,
+    val testSyncStatus: ModuleSyncStatus = ModuleSyncStatus.UNSYNCED
 ) : ModuleTreeNode {
 
     override val key: String = "pair:${pair.source?.directoryPath.orEmpty()}->${pair.target?.directoryPath.orEmpty()}"

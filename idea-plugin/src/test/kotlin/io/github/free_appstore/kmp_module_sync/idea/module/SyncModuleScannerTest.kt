@@ -94,4 +94,125 @@ class SyncModuleScannerTest {
         assertTrue(SyncModuleScanner.detectAppliedSyncPlugins(pluginsBlock, catalog).isEmpty())
         assertNull(catalog.resolvePlugin("unknown.plugin"))
     }
+
+    @Test
+    fun `detects harmonyApp enabled in nested block`() {
+        val blockText = """
+            sourceProjectPath = "../../kmp-app/shared"
+            harmonyApp {
+                enabled = true
+                projectPath = "../harmonyApp"
+            }
+        """.trimIndent()
+
+        assertTrue(SyncModuleScanner.extractHarmonyAppEnabled(blockText, blockText))
+    }
+
+    @Test
+    fun `detects harmonyApp enabled set in nested block`() {
+        val blockText = """
+            sourceProjectPath = "../../kmp-app/shared"
+            harmonyApp {
+                enabled.set(true)
+                projectPath.set("../harmonyApp")
+            }
+        """.trimIndent()
+
+        assertTrue(SyncModuleScanner.extractHarmonyAppEnabled(blockText, blockText))
+    }
+
+    @Test
+    fun `detects harmonyApp dotted enabled assignment`() {
+        val blockText = """
+            sourceProjectPath = "../../kmp-app/shared"
+            harmonyApp.enabled = true
+            harmonyApp.projectPath = "../harmonyApp"
+        """.trimIndent()
+
+        assertTrue(SyncModuleScanner.extractHarmonyAppEnabled(blockText, blockText))
+    }
+
+    @Test
+    fun `detects harmonyApp dotted enabled set`() {
+        val blockText = """
+            sourceProjectPath = "../../kmp-app/shared"
+            harmonyApp.enabled.set(true)
+        """.trimIndent()
+
+        assertTrue(SyncModuleScanner.extractHarmonyAppEnabled(blockText, blockText))
+    }
+
+    @Test
+    fun `detects harmonyApp dotted enabled outside block`() {
+        val buildText = """
+            moduleSyncOhosTarget {
+                sourceProjectPath = "../../kmp-app/shared"
+            }
+            moduleSyncOhosTarget.harmonyApp.enabled.set(true)
+        """.trimIndent()
+
+        assertTrue(SyncModuleScanner.extractHarmonyAppEnabled(null, buildText))
+    }
+
+    @Test
+    fun `detects cinterop enabled in nested block and dotted form`() {
+        val nestedBlock = """
+            sourceProjectPath = "../../kmp-app/shared"
+            cinterop {
+                enabled = true
+                packageName = "com.example.shared"
+            }
+        """.trimIndent()
+        val dottedBlock = """
+            sourceProjectPath = "../../kmp-app/shared"
+            cinterop.enabled = true
+        """.trimIndent()
+        val disabledBlock = """
+            cinterop {
+                enabled = false
+                packageName = "com.example.shared"
+            }
+        """.trimIndent()
+
+        assertTrue(SyncModuleScanner.extractCinteropEnabled(nestedBlock, nestedBlock))
+        assertTrue(SyncModuleScanner.extractCinteropEnabled(dottedBlock, dottedBlock))
+        assertTrue(!SyncModuleScanner.extractCinteropEnabled(disabledBlock, disabledBlock))
+        assertTrue(!SyncModuleScanner.extractCinteropEnabled(null, nestedBlock))
+    }
+
+    @Test
+    fun `catalog dependency location points to library entry while version location points to version`() {
+        val catalog = VersionCatalog.parseText(
+            """
+            [versions]
+            foo = "1.0.0"
+
+            [libraries]
+            foo-lib = { module = "com.example:foo", version.ref = "foo" }
+            """.trimIndent(),
+            "/tmp/libs.versions.toml"
+        )
+
+        val dependency = catalog.resolveLibrary("foo.lib")
+
+        assertEquals(SourceLocation("/tmp/libs.versions.toml", 2), dependency?.location)
+        assertEquals(SourceLocation("/tmp/libs.versions.toml", 5), dependency?.dependencyLocation)
+    }
+
+    @Test
+    fun `harmonyApp disabled when enabled is false or absent`() {
+        val falseBlock = """
+            harmonyApp {
+                enabled = false
+                projectPath = "../harmonyApp"
+            }
+        """.trimIndent()
+        val absentBlock = """
+            sourceProjectPath = "../../kmp-app/shared"
+        """.trimIndent()
+
+        assertTrue(!SyncModuleScanner.extractHarmonyAppEnabled(falseBlock, falseBlock))
+        assertTrue(!SyncModuleScanner.extractHarmonyAppEnabled(absentBlock, absentBlock))
+        assertTrue(!SyncModuleScanner.extractHarmonyAppEnabled(null, absentBlock))
+    }
 }

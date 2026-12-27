@@ -4,8 +4,8 @@ import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.executors.DefaultRunExecutor
 import com.intellij.execution.filters.TextConsoleBuilderFactory
 import com.intellij.execution.process.ColoredProcessHandler
-import com.intellij.execution.process.ProcessAdapter
 import com.intellij.execution.process.ProcessEvent
+import com.intellij.execution.process.ProcessListener
 import com.intellij.execution.ui.RunContentDescriptor
 import com.intellij.execution.ui.RunContentManager
 import com.intellij.icons.AllIcons
@@ -91,10 +91,10 @@ internal object SyncTaskRunner {
             project = project,
             module = sourceModule,
             taskName = SYNC_COMMON_TEST_TASK_NAME,
-            title = "同步公共（测试）源集至目标",
+            title = "同步公共测试源集至目标",
             icon = AllIcons.Actions.Refresh,
-            successMessage = "同步公共（测试）源集成功",
-            failureMessage = "同步公共（测试）源集失败",
+            successMessage = "同步公共测试源集成功",
+            failureMessage = "同步公共测试源集失败",
             onSuccess = onSuccess
         )
     }
@@ -180,7 +180,7 @@ internal object SyncTaskRunner {
     ) {
         val console = TextConsoleBuilderFactory.getInstance().createBuilder(project).console
         console.attachToProcess(processHandler)
-        processHandler.addProcessListener(object : ProcessAdapter() {
+        processHandler.addProcessListener(object : ProcessListener {
             override fun processTerminated(event: ProcessEvent) {
                 val exitCode = event.exitCode
                 ApplicationManager.getApplication().invokeLater {
@@ -226,7 +226,6 @@ internal object SyncTaskRunner {
                 add("/c")
             }
             add(wrapper.absolutePath)
-            add("--console=plain")
             add(taskPath)
         }
         return GeneralCommandLine(command)

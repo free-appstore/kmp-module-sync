@@ -5,13 +5,16 @@ import com.intellij.openapi.util.IconLoader
 import com.intellij.ui.ColoredTreeCellRenderer
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.UIUtil
 import com.intellij.util.ui.tree.TreeUtil
 import io.github.free_appstore.kmp_module_sync.idea.module.DependencyGroup
 import io.github.free_appstore.kmp_module_sync.idea.module.SourceLocation
+import io.github.free_appstore.kmp_module_sync.idea.module.SyncModulePair
 import java.awt.Dimension
 import java.awt.Font
 import java.awt.Graphics2D
 import java.awt.RenderingHints
+import javax.swing.Icon
 import javax.swing.JTree
 import javax.swing.tree.DefaultMutableTreeNode
 
@@ -94,8 +97,9 @@ internal class ModuleTreeCellRenderer : ColoredTreeCellRenderer() {
         val metrics = g.fontMetrics
         val baseline = (height - metrics.height) / 2 + metrics.ascent
         var x = 0
-        MODULE_SYNC.paintIcon(this, g, x, (height - MODULE_SYNC.iconHeight) / 2)
-        x += MODULE_SYNC.iconWidth + JBUI.scale(4)
+        val moduleIcon = pairIcon(node.pair)
+        moduleIcon.paintIcon(this, g, x, (height - moduleIcon.iconHeight) / 2)
+        x += moduleIcon.iconWidth + JBUI.scale(4)
         if (source != null) {
             g.color = foreground
             g.drawString(source.relativePath, x, baseline)
@@ -109,10 +113,23 @@ internal class ModuleTreeCellRenderer : ColoredTreeCellRenderer() {
             x += arrow.iconWidth + gap
         }
         if (target != null) {
+            if (node.pair.isCinteropEnabled) {
+                val cinteropIcon = CINTEROP_ICON
+                cinteropIcon.paintIcon(this, g, x, (height - cinteropIcon.iconHeight) / 2)
+                x += cinteropIcon.iconWidth + CINTEROP_ICON_GAP
+            }
             g.color = foreground
             g.drawString(target.relativePath, x, baseline)
             x += metrics.stringWidth(target.relativePath)
         }
+        val status = node.syncStatus
+        x += STATUS_GAP
+        g.color = if (status == ModuleSyncStatus.UNSYNCED) {
+            UIUtil.getInactiveTextColor()
+        } else {
+            foreground
+        }
+        g.drawString(status.label, x, baseline)
     }
 
     private fun paintDependency(g: Graphics2D, node: DependencyVersionTreeNode) {
@@ -227,9 +244,9 @@ internal class ModuleTreeCellRenderer : ColoredTreeCellRenderer() {
         textRows.forEach { (rowX, width) ->
             maxNameWidth = maxOf(maxNameWidth, rowX - canonical + width)
         }
-        val gap = metrics.stringWidth("  ")
+        val gap = metrics.stringWidth("    ")
         nameColumnWidth = maxNameWidth + gap
-        sourceColumnWidth = maxOf(maxSourceWidth, gap) + gap
+        sourceColumnWidth = if (maxSourceWidth > 0) maxSourceWidth + gap else 0
     }
 
     private fun rowOffset(tree: JTree, row: Int, node: DefaultMutableTreeNode): Int {
@@ -241,6 +258,9 @@ internal class ModuleTreeCellRenderer : ColoredTreeCellRenderer() {
         val rowX: Int,
         val width: Int
     )
+
+    private fun pairIcon(pair: SyncModulePair): Icon =
+        if (pair.isHarmonyAppEnabled) MODULE_GREEN_ICON else MODULE_ICON
 
     private fun dependencyDisplayName(node: DependencyVersionTreeNode): String =
         if (node.showGroup && !node.dependency.isPlugin) {
@@ -271,8 +291,9 @@ internal class ModuleTreeCellRenderer : ColoredTreeCellRenderer() {
             val metrics = getFontMetrics(currentFont)
             val source = pair.pair.source
             val target = pair.pair.target
-            var width = MODULE_SYNC.iconWidth + JBUI.scale(4)
-            var height = maxOf(metrics.height, MODULE_SYNC.iconHeight)
+            val moduleIcon = pairIcon(pair.pair)
+            var width = moduleIcon.iconWidth + JBUI.scale(4)
+            var height = maxOf(metrics.height, moduleIcon.iconHeight)
             if (source != null) {
                 width += metrics.stringWidth(source.relativePath)
             }
@@ -281,8 +302,14 @@ internal class ModuleTreeCellRenderer : ColoredTreeCellRenderer() {
                 height = maxOf(height, PAIR_ARROW_ICON.iconHeight)
             }
             if (target != null) {
+                if (pair.pair.isCinteropEnabled) {
+                    width += CINTEROP_ICON.iconWidth + CINTEROP_ICON_GAP
+                    height = maxOf(height, CINTEROP_ICON.iconHeight)
+                }
                 width += metrics.stringWidth(target.relativePath)
             }
+            width += STATUS_GAP
+            width += metrics.stringWidth(pair.syncStatus.label)
             height = maxOf(height, metrics.height)
             return Dimension(width, height)
         }
@@ -306,8 +333,15 @@ internal class ModuleTreeCellRenderer : ColoredTreeCellRenderer() {
     }
 
     companion object {
+        private val STATUS_GAP = JBUI.scale(12)
+        private val CINTEROP_ICON_GAP = JBUI.scale(2)
         private val PAIR_ARROW_ICON = AllIcons.Actions.Forward
-        private val MODULE_SYNC = AllIcons.Nodes.Module
+        private val MODULE_ICON =
+            IconLoader.getIcon("/icons/module.svg", ModuleTreeCellRenderer::class.java)
+        private val MODULE_GREEN_ICON =
+            IconLoader.getIcon("/icons/module_green.svg", ModuleTreeCellRenderer::class.java)
+        private val CINTEROP_ICON =
+            IconLoader.getIcon("/icons/c.svg", ModuleTreeCellRenderer::class.java)
         private val GRADLE_ICON =
             IconLoader.getIcon("/icons/gradle.svg", ModuleTreeCellRenderer::class.java)
         private val LIBRARY_FOLDER_ICON =

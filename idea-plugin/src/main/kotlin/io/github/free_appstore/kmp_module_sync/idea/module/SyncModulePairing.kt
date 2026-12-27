@@ -12,6 +12,8 @@ internal data class DependencyVersionPair(
     val targetVersion: String?,
     val sourceLocation: SourceLocation?,
     val targetLocation: SourceLocation?,
+    val sourceDependencyLocation: SourceLocation? = null,
+    val targetDependencyLocation: SourceLocation? = null,
     val isPlugin: Boolean = false
 )
 
@@ -36,10 +38,21 @@ internal data class SyncModulePair(
 ) {
 
     /**
-     * 是否配置了 `moduleSyncOhosTarget.harmonyAppProjectPath`，只有配置后才能发布到 HarmonyApp。
+     * 是否在 ohos-target 模块中开启了 `moduleSyncOhosTarget.harmonyApp.enabled`，
+     * 只有开启后才能发布到 HarmonyApp。
      */
-    val hasHarmonyAppProjectPath: Boolean
-        get() = !target?.harmonyAppProjectPath.isNullOrBlank()
+    val isHarmonyAppEnabled: Boolean
+        get() = target
+            ?.takeIf { SyncGradlePlugin.OHOS_TARGET in it.plugins }
+            ?.harmonyAppEnabled == true
+
+    /**
+     * 是否在 ohos-target 模块中开启了 `moduleSyncOhosTarget.cinterop.enabled`。
+     */
+    val isCinteropEnabled: Boolean
+        get() = target
+            ?.takeIf { SyncGradlePlugin.OHOS_TARGET in it.plugins }
+            ?.cinteropEnabled == true
 }
 
 /**
@@ -132,7 +145,9 @@ internal object SyncModulePairing {
                             sourceVersion = sourceDependency?.version?.takeIf { it.isNotBlank() },
                             targetVersion = targetDependency?.version?.takeIf { it.isNotBlank() },
                             sourceLocation = sourceDependency?.location,
-                            targetLocation = targetDependency?.location
+                            targetLocation = targetDependency?.location,
+                            sourceDependencyLocation = sourceDependency?.dependencyLocation,
+                            targetDependencyLocation = targetDependency?.dependencyLocation
                         )
                     }
                 )
@@ -154,6 +169,8 @@ internal object SyncModulePairing {
                 targetVersion = targetPlugin?.pluginVersionDisplay(),
                 sourceLocation = sourcePlugin?.location,
                 targetLocation = targetPlugin?.location,
+                sourceDependencyLocation = sourcePlugin?.dependencyLocation,
+                targetDependencyLocation = targetPlugin?.dependencyLocation,
                 isPlugin = true
             )
         }

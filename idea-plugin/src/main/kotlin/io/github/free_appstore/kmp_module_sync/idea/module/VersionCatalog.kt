@@ -13,12 +13,15 @@ internal data class SourceLocation(
 
 /**
  * 依赖坐标信息，包含 group、name、version 以及定义位置。
+ *
+ * [location] 为版本号位置，[dependencyLocation] 为依赖项声明位置（不是版本号）。
  */
 internal data class CatalogDependency(
     val group: String,
     val name: String,
     val version: String,
-    val location: SourceLocation? = null
+    val location: SourceLocation? = null,
+    val dependencyLocation: SourceLocation? = null
 ) {
 
     /**
@@ -30,11 +33,14 @@ internal data class CatalogDependency(
 
 /**
  * 版本目录中的 Gradle 插件信息。
+ *
+ * [location] 为版本号位置，[dependencyLocation] 为插件声明位置（不是版本号）。
  */
 internal data class CatalogPlugin(
     val id: String,
     val version: String,
-    val location: SourceLocation?
+    val location: SourceLocation?,
+    val dependencyLocation: SourceLocation? = null
 )
 
 /**
@@ -163,7 +169,8 @@ internal class VersionCatalog private constructor(
                     ?: ""
                 val line = rawLibrary.versionRef?.let { versionLines[it] } ?: rawLibrary.line
                 val location = filePath?.let { SourceLocation(it, line) }
-                alias to CatalogDependency(group, name, version, location)
+                val dependencyLocation = filePath?.let { SourceLocation(it, rawLibrary.line) }
+                alias to CatalogDependency(group, name, version, location, dependencyLocation)
             }.toMap()
             val plugins = rawPlugins.mapNotNull { [alias, rawPlugin] ->
                 val id = rawPlugin.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -172,7 +179,8 @@ internal class VersionCatalog private constructor(
                     ?: ""
                 val line = rawPlugin.versionRef?.let { versionLines[it] } ?: rawPlugin.line
                 val location = filePath?.let { SourceLocation(it, line) }
-                alias to CatalogPlugin(id, version, location)
+                val dependencyLocation = filePath?.let { SourceLocation(it, rawPlugin.line) }
+                alias to CatalogPlugin(id, version, location, dependencyLocation)
             }.toMap()
             return VersionCatalog(libraries, bundles, plugins)
         }

@@ -1,11 +1,17 @@
 package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.ActionManager
 import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.editor.event.DocumentEvent
+import com.intellij.openapi.editor.event.DocumentListener
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.SimpleToolWindowPanel
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
@@ -17,6 +23,7 @@ import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.Alarm
 import io.github.free_appstore.kmp_module_sync.idea.module.DependencyGroup
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModule
+import io.github.free_appstore.kmp_module_sync.idea.module.SyncModulePair
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModulePairing
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModuleScanner
 import io.github.free_appstore.kmp_module_sync.idea.settings.KmpModuleSyncSettings
@@ -43,12 +50,14 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
      * 创建工具窗口内容。
      */
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        val contentComponent = createContentComponent(project)
+        val disposable = Disposer.newDisposable("KmpModuleSyncToolWindowContent")
+        val contentComponent = createContentComponent(project, disposable)
         val content = ContentFactory.getInstance().createContent(contentComponent, "", false)
+        content.setDisposer(disposable)
         toolWindow.contentManager.addContent(content)
     }
 
-    private fun createContentComponent(project: Project): JComponent {
+    private fun createContentComponent(project: Project, disposable: Disposable): JComponent {
         val renderer = ModuleTreeCellRenderer()
         val tree = createModulesTree(renderer)
         tree.addTreeExpansionListener(object : TreeExpansionListener {
@@ -88,6 +97,40 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
             }
         )
         val statusRefreshAlarm = Alarm(Alarm.ThreadToUse.SWING_THREAD, project)
+        fun scheduleStatusRefresh() {
+            statusRefreshAlarm.cancelAllRequests()
+            statusRefreshAlarm.addRequest(
+                {
+                    if (!project.isDisposed) {
+                        ModuleSyncStatusWatcher.refreshSyncStatuses(tree)
+                    }
+                },
+                STATUS_REFRESH_DELAY_MS.toLong()
+            )
+        }
+        EditorFactory.getInstance().eventMulticaster.addDocumentListener(
+            object : DocumentListener {
+                override fun documentChanged(event: DocumentEvent) {
+                    if (project.isDisposed) return
+                    val currentWatchedPaths = watchedPaths.get()
+                    if (currentWatchedPaths.isEmpty()) return
+                    val virtualFile = FileDocumentManager.getInstance()
+                        .getFile(event.document) ?: return
+                    val documentPath = runCatching {
+                        Path.of(virtualFile.path).normalize()
+                    }.getOrNull() ?: return
+                    if (!ModuleSyncStatusWatcher.isRelevantPathChange(
+                            documentPath,
+                            currentWatchedPaths
+                        )
+                    ) {
+                        return
+                    }
+                    scheduleStatusRefresh()
+                }
+            },
+            disposable
+        )
         val messageBusConnection = ApplicationManager.getApplication().messageBus.connect(project)
         messageBusConnection.subscribe(
             KmpModuleSyncSettings.GROUP_DEPENDENCIES_CHANGED,
@@ -112,15 +155,7 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
                             ModuleSyncStatusWatcher.isRelevantPathChange(eventPath, currentWatchedPaths)
                     }
                     if (!relevant) return
-                    statusRefreshAlarm.cancelAllRequests()
-                    statusRefreshAlarm.addRequest(
-                        {
-                            if (!project.isDisposed) {
-                                ModuleSyncStatusWatcher.refreshSyncStatuses(tree)
-                            }
-                        },
-                        STATUS_REFRESH_DELAY_MS.toLong()
-                    )
+                    scheduleStatusRefresh()
                 }
             }
         )
@@ -175,9 +210,24 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
         val modules = SyncModuleScanner.scan(project)
         val root = DefaultMutableTreeNode()
         val pairs = SyncModulePairing.pair(modules)
-            .sortedBy { if (it.hasHarmonyAppProjectPath) 0 else 1 }
+            .sortedWith(
+                compareBy<SyncModulePair>(
+                    { if (it.isHarmonyAppEnabled) 0 else 1 },
+                    {
+                        (it.source?.relativePath ?: it.target?.relativePath.orEmpty())
+                            .lowercase()
+                    }
+                )
+            )
         pairs.forEach { pair ->
-            val pairNode = PairTreeNode(pair, ModuleSyncStatusEvaluator.evaluate(pair))
+            val pairNode = PairTreeNode(
+                pair,
+                ModuleSyncStatusEvaluator.evaluate(pair, ModuleSyncStatusWatcher::unsavedDocumentContent),
+                ModuleSyncStatusEvaluator.evaluateTest(
+                    pair,
+                    ModuleSyncStatusWatcher::unsavedDocumentContent
+                )
+            )
             val pairTree = DefaultMutableTreeNode(pairNode)
             if (groupDependencies) {
                 pair.pluginGroup?.let { pluginGroup ->

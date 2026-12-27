@@ -23,7 +23,8 @@ internal enum class SyncGradlePlugin(
 internal data class GradlePluginInfo(
     val id: String,
     val version: String,
-    val location: SourceLocation?
+    val location: SourceLocation?,
+    val dependencyLocation: SourceLocation? = null
 )
 
 /**
@@ -38,7 +39,8 @@ internal data class SyncModule(
     val gradlePlugins: List<GradlePluginInfo> = emptyList(),
     val targetProjectPath: String? = null,
     val sourceProjectPath: String? = null,
-    val harmonyAppProjectPath: String? = null
+    val harmonyAppEnabled: Boolean = false,
+    val cinteropEnabled: Boolean = false
 )
 
 /**
@@ -118,8 +120,11 @@ internal object SyncModuleScanner {
             ?.text?.let { extractProjectPath(it, "targetProjectPath") }
         val ohosTargetBlockText = findTopLevelBlock(buildText, "moduleSyncOhosTarget")?.text
         val sourceProjectPath = ohosTargetBlockText?.let { extractProjectPath(it, "sourceProjectPath") }
-        val harmonyAppProjectPath = ohosTargetBlockText
-            ?.let { extractProjectPath(it, "harmonyAppProjectPath") }
+        val isOhosTarget = SyncGradlePlugin.OHOS_TARGET in plugins
+        val harmonyAppEnabled = isOhosTarget &&
+            extractHarmonyAppEnabled(ohosTargetBlockText, buildText)
+        val cinteropEnabled = isOhosTarget &&
+            extractCinteropEnabled(ohosTargetBlockText, buildText)
         val directoryPath = Paths.get(moduleDirectory.path).toAbsolutePath().normalize().toString()
         return SyncModule(
             relativePath = relativePath,
@@ -130,8 +135,72 @@ internal object SyncModuleScanner {
             gradlePlugins = gradlePlugins,
             targetProjectPath = targetProjectPath,
             sourceProjectPath = sourceProjectPath,
-            harmonyAppProjectPath = harmonyAppProjectPath
+            harmonyAppEnabled = harmonyAppEnabled,
+            cinteropEnabled = cinteropEnabled
         )
+    }
+
+    /**
+     * 判断 `moduleSyncOhosTarget.harmonyApp.enabled` 是否为 true。
+     */
+    internal fun extractHarmonyAppEnabled(
+        ohosTargetBlockText: String?,
+        buildText: String
+    ): Boolean = extractNestedEnabled(ohosTargetBlockText, buildText, "harmonyApp")
+
+    /**
+     * 判断 `moduleSyncOhosTarget.cinterop.enabled` 是否为 true。
+     */
+    internal fun extractCinteropEnabled(
+        ohosTargetBlockText: String?,
+        buildText: String
+    ): Boolean = extractNestedEnabled(ohosTargetBlockText, buildText, "cinterop")
+
+    /**
+     * 判断 `moduleSyncOhosTarget.<featureName>.enabled` 是否为 true。
+     *
+     * 支持以下写法：
+     * - `moduleSyncOhosTarget { harmonyApp { enabled = true } }`
+     * - `moduleSyncOhosTarget { harmonyApp { enabled.set(true) } }`
+     * - `moduleSyncOhosTarget { harmonyApp.enabled = true }`
+     * - `moduleSyncOhosTarget.harmonyApp.enabled = true`
+     */
+    private fun extractNestedEnabled(
+        ohosTargetBlockText: String?,
+        buildText: String,
+        featureName: String
+    ): Boolean {
+        val blockText = ohosTargetBlockText.orEmpty()
+        findTopLevelBlock(blockText, featureName)?.let { featureBlock ->
+            extractBooleanProperty(featureBlock.text, "enabled")?.let { return it }
+        }
+        extractBooleanProperty(blockText, "$featureName.enabled")?.let { return it }
+        findBlock(blockText, Regex("""\b${Regex.escape(featureName)}\s*\{"""))
+            ?.let { featureBlock ->
+                extractBooleanProperty(featureBlock, "enabled")?.let { return it }
+            }
+        extractBooleanProperty(buildText, "moduleSyncOhosTarget.$featureName.enabled")
+            ?.let { return it }
+        findBlock(
+            buildText,
+            Regex("""\bmoduleSyncOhosTarget\s*\.\s*${Regex.escape(featureName)}\s*\{""")
+        )?.let { featureBlock -> extractBooleanProperty(featureBlock, "enabled") }
+            ?.let { return it }
+        return false
+    }
+
+    private fun extractBooleanProperty(text: String, propertyName: String): Boolean? {
+        val pattern = Regex(
+            """\b${Regex.escape(propertyName)}\s*(?:=\s*|\.set\s*\(\s*)(true|false)\b"""
+        )
+        return pattern.find(text)?.groupValues?.get(1)?.toBooleanStrictOrNull()
+    }
+
+    private fun findBlock(text: String, headerRegex: Regex): String? {
+        val match = headerRegex.find(text) ?: return null
+        val openBraceIndex = match.range.last
+        val closeBraceIndex = findMatchingBrace(text, openBraceIndex) ?: return null
+        return text.substring(openBraceIndex + 1, closeBraceIndex)
     }
 
     private fun extractProjectPath(blockText: String, propertyName: String): String? {
@@ -225,13 +294,15 @@ internal object SyncModuleScanner {
                     GradlePluginInfo(
                         id = plugin.id,
                         version = plugin.version,
-                        location = plugin.location ?: buildLocation
+                        location = plugin.location ?: buildLocation,
+                        dependencyLocation = plugin.dependencyLocation ?: buildLocation
                     )
                 } else {
                     GradlePluginInfo(
                         id = declaration.value,
                         version = declaration.version.orEmpty(),
-                        location = buildLocation
+                        location = buildLocation,
+                        dependencyLocation = buildLocation
                     )
                 }
             }
@@ -398,14 +469,20 @@ internal object SyncModuleScanner {
             else -> {
                 val coordinate = QUOTED_STRING.find(expression)?.groupValues?.get(1)
                 listOfNotNull(coordinate?.let {
-                    parseCoordinate(it)?.copy(location = buildLocation)
+                    parseCoordinate(it)?.copy(
+                        location = buildLocation,
+                        dependencyLocation = buildLocation
+                    )
                 })
             }
         }
     }
 
     private fun CatalogDependency.withFallbackLocation(fallback: SourceLocation): CatalogDependency =
-        if (location == null) copy(location = fallback) else this
+        copy(
+            location = location ?: fallback,
+            dependencyLocation = dependencyLocation ?: fallback
+        )
 
     private fun lineNumberAt(text: String, offset: Int): Int {
         var line = 1

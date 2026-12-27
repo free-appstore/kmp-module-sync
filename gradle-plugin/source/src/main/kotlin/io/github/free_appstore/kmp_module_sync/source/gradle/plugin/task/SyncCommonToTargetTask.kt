@@ -17,9 +17,7 @@ internal fun registerSyncCommonToTarget(target: Project) {
         val targetProjectPath = target.getAndCheckTargetProjectPath(ext.targetProjectPath.orNull)
 
         val kmpModuleSyncDir = targetProjectPath.resolve("build/generated/kmpModuleSync")
-
         into(kmpModuleSyncDir)
-
         from(target.layout.projectDirectory.dir("src/commonMain")) {
             into("src/commonMain")
         }
@@ -41,8 +39,9 @@ internal fun registerSyncCommonMainToTarget(target: Project) {
         val kmpModuleSyncDir = targetProjectPath.resolve("build/generated/kmpModuleSync")
 
         into(kmpModuleSyncDir)
-        from(target.layout.projectDirectory.dir("src/commonMain"))
-        into("src/commonMain")
+        from(target.layout.projectDirectory.dir("src/commonMain")) {
+            into("src/commonMain")
+        }
     }
 }
 
@@ -58,7 +57,8 @@ internal fun registerSyncCommonTestToTarget(target: Project) {
         val kmpModuleSyncDir = targetProjectPath.resolve("build/generated/kmpModuleSync")
 
         into(kmpModuleSyncDir)
-        from(target.layout.projectDirectory.dir("src/commonTest"))
-        into("src/commonTest")
+        from(target.layout.projectDirectory.dir("src/commonTest")) {
+            into("src/commonTest")
+        }
     }
 }

@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "io.github.free-appstore.kmp-module-sync.idea"
-version = "1.0.0-alpha02"
+version = "1.0.0-alpha03"
 
 repositories {
     mavenCentral()

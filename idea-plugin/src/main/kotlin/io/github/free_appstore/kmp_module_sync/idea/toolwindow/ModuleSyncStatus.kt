@@ -13,42 +13,89 @@ internal enum class ModuleSyncStatus(val label: String) {
 }
 
 /**
- * 判断 source 的 commonMain/commonTest 是否与目标模块的生成源集目录一致。
+ * 判断 source 的 commonMain / commonTest 是否与目标模块的生成源集目录一致。
+ *
+ * 模块项状态只根据 commonMain 判断，commonTest 状态单独用于右键菜单中的测试源集同步项。
  */
 internal object ModuleSyncStatusEvaluator {
 
-    fun evaluate(pair: SyncModulePair): ModuleSyncStatus =
-        evaluate(pair.source?.directoryPath, pair.target?.directoryPath)
+    private const val COMMON_MAIN = "commonMain"
+    private const val COMMON_TEST = "commonTest"
 
-    internal fun evaluate(sourceDirectoryPath: String?, targetDirectoryPath: String?): ModuleSyncStatus {
+    /**
+     * 模块项状态：仅根据 commonMain 判断。
+     */
+    fun evaluate(
+        pair: SyncModulePair,
+        unsavedContent: (Path) -> ByteArray? = { null }
+    ): ModuleSyncStatus =
+        evaluate(pair.source?.directoryPath, pair.target?.directoryPath, COMMON_MAIN, unsavedContent)
+
+    /**
+     * 测试源集状态：根据 commonTest 判断。
+     */
+    fun evaluateTest(
+        pair: SyncModulePair,
+        unsavedContent: (Path) -> ByteArray? = { null }
+    ): ModuleSyncStatus =
+        evaluate(pair.source?.directoryPath, pair.target?.directoryPath, COMMON_TEST, unsavedContent)
+
+    internal fun evaluate(
+        sourceDirectoryPath: String?,
+        targetDirectoryPath: String?,
+        unsavedContent: (Path) -> ByteArray? = { null }
+    ): ModuleSyncStatus =
+        evaluate(sourceDirectoryPath, targetDirectoryPath, COMMON_MAIN, unsavedContent)
+
+    internal fun evaluateTest(
+        sourceDirectoryPath: String?,
+        targetDirectoryPath: String?,
+        unsavedContent: (Path) -> ByteArray? = { null }
+    ): ModuleSyncStatus =
+        evaluate(sourceDirectoryPath, targetDirectoryPath, COMMON_TEST, unsavedContent)
+
+    private fun evaluate(
+        sourceDirectoryPath: String?,
+        targetDirectoryPath: String?,
+        sourceSetName: String,
+        unsavedContent: (Path) -> ByteArray?
+    ): ModuleSyncStatus {
         if (sourceDirectoryPath == null || targetDirectoryPath == null) {
             return ModuleSyncStatus.UNSYNCED
         }
         val generatedRoot = TargetSourceSetNavigator
             .findExistingGeneratedDirectoryPath(targetDirectoryPath)
             ?: return ModuleSyncStatus.UNSYNCED
-        val sourceRoot = Path.of(sourceDirectoryPath, "src")
-        val targetRoot = generatedRoot.resolve("src")
-        val synced = directoriesEqual(
-            sourceRoot.resolve("commonMain"),
-            targetRoot.resolve("commonMain")
-        ) && directoriesEqual(
-            sourceRoot.resolve("commonTest"),
-            targetRoot.resolve("commonTest")
-        )
-        return if (synced) ModuleSyncStatus.SYNCED else ModuleSyncStatus.UNSYNCED
+        val sourceDir = Path.of(sourceDirectoryPath, "src", sourceSetName)
+        val targetDir = generatedRoot.resolve("src").resolve(sourceSetName)
+        return if (directoriesEqual(sourceDir, targetDir, unsavedContent)) {
+            ModuleSyncStatus.SYNCED
+        } else {
+            ModuleSyncStatus.UNSYNCED
+        }
     }
 
-    private fun directoriesEqual(sourceDir: Path, targetDir: Path): Boolean {
+    private fun directoriesEqual(
+        sourceDir: Path,
+        targetDir: Path,
+        unsavedContent: (Path) -> ByteArray?
+    ): Boolean {
         val sourceFiles = collectRegularFiles(sourceDir)
         val targetFiles = collectRegularFiles(targetDir)
         if (sourceFiles.keys != targetFiles.keys) return false
         return sourceFiles.all { (relativePath, sourceFile) ->
             val targetFile = targetFiles.getValue(relativePath)
-            val sourceSize = runCatching { Files.size(sourceFile) }.getOrNull() ?: return@all false
-            val targetSize = runCatching { Files.size(targetFile) }.getOrNull() ?: return@all false
-            if (sourceSize != targetSize) return@all false
-            runCatching { Files.mismatch(sourceFile, targetFile) == -1L }.getOrDefault(false)
+            val unsavedBytes = unsavedContent(sourceFile)
+            if (unsavedBytes != null) {
+                val targetBytes = runCatching { Files.readAllBytes(targetFile) }.getOrNull()
+                    ?: return@all false
+                unsavedBytes.contentEquals(targetBytes)
+            } else {
+                val sourceSize = runCatching { Files.size(sourceFile) }.getOrNull() ?: return@all false
+                val targetSize = runCatching { Files.size(targetFile) }.getOrNull() ?: return@all false
+                if (sourceSize != targetSize) return@all false
+                runCatching { Files.mismatch(sourceFile, targetFile) == -1L }.getOrDefault(false)
+            }
         }
     }
 

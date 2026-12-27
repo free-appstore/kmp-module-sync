@@ -5,9 +5,7 @@ import com.intellij.openapi.actionSystem.*
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
-import com.intellij.ui.ColorUtil
 import com.intellij.ui.treeStructure.Tree
-import com.intellij.util.ui.UIUtil
 import io.github.free_appstore.kmp_module_sync.idea.module.DependencyVersionPair
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
@@ -74,7 +72,7 @@ internal class ModuleContextMenu(
             )
             add(
                 createAction(
-                    text = "同步公共（测试）源集至目标",
+                    text = "同步公共测试源集至目标 （${pairNode.testSyncStatus.label}）",
                     icon = AllIcons.Actions.Refresh,
                     enabled = pair.source != null
                 ) {
@@ -96,7 +94,7 @@ internal class ModuleContextMenu(
                     }
                 }
             )
-            if (pair.hasHarmonyAppProjectPath) {
+            if (pair.isHarmonyAppEnabled) {
                 addSeparator()
                 PublishVariant.entries.forEach { variant ->
                     add(
@@ -138,15 +136,8 @@ internal class ModuleContextMenu(
         }
     }
 
-    private fun syncTitleWithStatus(pairNode: PairTreeNode): String {
-        val statusLabel = "（${pairNode.syncStatus.label}）"
-        return if (pairNode.syncStatus == ModuleSyncStatus.UNSYNCED) {
-            val gray = ColorUtil.toHex(UIUtil.getInactiveTextColor())
-            """<html>同步公共源集至目标 <font color="#$gray">$statusLabel</font></html>"""
-        } else {
-            "<html>同步公共源集至目标 $statusLabel</html>"
-        }
-    }
+    private fun syncTitleWithStatus(pairNode: PairTreeNode): String =
+        "同步公共源集至目标 （${pairNode.syncStatus.label}）"
 
     private fun createDependencyActionGroup(dependency: DependencyVersionPair): ActionGroup =
         DefaultActionGroup().apply {
@@ -166,6 +157,28 @@ internal class ModuleContextMenu(
                     enabled = dependency.targetLocation != null
                 ) {
                     dependency.targetLocation?.let { SourceLocationNavigator.open(project, it) }
+                }
+            )
+            add(
+                createAction(
+                    text = "定位 source 依赖项",
+                    icon = AllIcons.General.Locate,
+                    enabled = dependency.sourceDependencyLocation != null
+                ) {
+                    dependency.sourceDependencyLocation?.let {
+                        SourceLocationNavigator.open(project, it)
+                    }
+                }
+            )
+            add(
+                createAction(
+                    text = "定位 ohos-target 依赖项",
+                    icon = AllIcons.General.Locate,
+                    enabled = dependency.targetDependencyLocation != null
+                ) {
+                    dependency.targetDependencyLocation?.let {
+                        SourceLocationNavigator.open(project, it)
+                    }
                 }
             )
         }
