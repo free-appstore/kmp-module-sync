@@ -22,7 +22,7 @@ kotlin {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "io.github.free_appstore.kmp_module_sync.base.resources"
+    packageOfResClass = "io.github.free_appstore.kmp_module_sync.base.generated.resources"
     nameOfResClass = "BaseRes"
     generateResClass = always
 }

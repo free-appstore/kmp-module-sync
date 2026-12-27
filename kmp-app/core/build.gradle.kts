@@ -51,7 +51,7 @@ kotlin {
 
 compose.resources {
     publicResClass = false
-    packageOfResClass = "io.github.free_appstore.kmp_module_sync.core.resources"
+    packageOfResClass = "io.github.free_appstore.kmp_module_sync.core.generated.resources"
     nameOfResClass = "CoreRes"
     generateResClass = always
 }

@@ -1,0 +1,2 @@
+package = io.github.free_appstore.kmp_module_sync.shared.resource
+headers = raw_file_manager.h raw_file.h

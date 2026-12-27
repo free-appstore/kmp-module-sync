@@ -5,8 +5,8 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import io.github.free_appstore.kmp_module_sync.shared.resources.MiSansVF
-import io.github.free_appstore.kmp_module_sync.shared.resources.SharedRes
+import io.github.free_appstore.kmp_module_sync.shared.generated.resources.MiSansVF
+import io.github.free_appstore.kmp_module_sync.shared.generated.resources.SharedRes
 import org.jetbrains.compose.resources.Font
 
 @Composable

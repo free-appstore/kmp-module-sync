@@ -75,7 +75,6 @@ internal class OhosTargetGradlePlugin : Plugin<Project> {
             }
         }
 
-        val projectDirectory = this.layout.projectDirectory
         val allOhosSourceSetNames = listOf(
             "ohosMain", "ohosArm64Main", "ohosX64Main",
             "ohosTest", "ohosArm64Test", "ohosX64Test",
@@ -84,34 +83,52 @@ internal class OhosTargetGradlePlugin : Plugin<Project> {
             kmp.sourceSets.findByName(sourceSetName)?.apply {
                 listOf(kotlin, resources).forEach { set ->
                     val type = set.name.removePrefix(sourceSetName).trim()
-                    val excludePath = projectDirectory.dir("src/$sourceSetName/$type").asFile.absolutePath
-                    val srcDirs = set.srcDirs.filterNot { it.absolutePath == excludePath }
                     val sourceSrcDir = sourceProjectPath.resolve("src/$sourceSetName/$type")
-                    set.setSrcDirs(srcDirs + sourceSrcDir)
+                    set.srcDir(sourceSrcDir)
                 }
             }
         }
 
         val ext = this.extensions.getByType<OhosTargetExtension>()
-        if (ext.cinterop.enabled.get()) {
-            val packageName = ext.cinterop.packageName.orNull
-                ?: throw OhosTargetGradleException(PACKAGE_NAME_NOT_CONFIGURED.message())
 
-            if (packageName.isBlank()) {
-                throw OhosTargetGradleException(PACKAGE_NAME_BLANK.message())
+        if (ext.cinterop.enabled.get()) {
+            val defFile = ext.cinterop.defFile.get()
+            if (defFile.isBlank()) {
+                throw OhosTargetGradleException(DEF_FILE_BLANK.message())
             }
-            if (!packageName.matches(packageNameRegex)) {
-                throw OhosTargetGradleException(PACKAGE_NAME_INVALID.message(packageName))
+
+            val includeDir = ext.cinterop.includeDir.get()
+            if (includeDir.isBlank()) {
+                throw OhosTargetGradleException(INCLUDE_DIR_BLANK.message())
+            }
+
+            val cinteropDir = this.layout.projectDirectory.dir("src/ohosMain/cinterop").asFile
+            if (!cinteropDir.exists()) {
+                throw OhosTargetGradleException(CINTEROP_DIR_NOT_EXIST.message(cinteropDir.path))
+            }
+
+            val defFilePath = cinteropDir.resolve(defFile)
+            if (!defFilePath.exists()) {
+                throw OhosTargetGradleException(DEF_FILE_NOT_EXIST.message(defFilePath.path))
+            }
+
+            val includeDirPath = cinteropDir.resolve(includeDir)
+            if (!includeDirPath.exists()) {
+                throw OhosTargetGradleException(INCLUDE_DIR_NOT_EXIST.message(includeDirPath.path))
             }
 
             ohosTargets.forEach { ohosTarget ->
                 ohosTarget.compilations.getByName("main") {
                     cinterops.create("resource") {
-                        defFile(sourceProjectPath.resolve("src/ohosMain/cinterop/resource.def"))
-                        includeDirs(sourceProjectPath.resolve("src/ohosMain/cinterop/include"))
-                        packageName(packageName)
+                        defFile(defFilePath)
+                        includeDirs(includeDirPath)
                     }
                 }
+            }
+        } else {
+            val cinteropDir = this.layout.projectDirectory.dir("src/ohosMain/cinterop").asFile
+            if (cinteropDir.exists()) {
+                logger.warn(CINTEROP_NOT_ENABLED_WARNING.message(cinteropDir.absolutePath))
             }
         }
     }

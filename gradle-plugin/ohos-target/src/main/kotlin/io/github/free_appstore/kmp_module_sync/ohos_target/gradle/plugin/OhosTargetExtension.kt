@@ -40,7 +40,9 @@ open class HarmonyAppConfig @Inject constructor(
     objects: ObjectFactory
 ) {
 
-    val enabled = objects.property<Boolean>().convention(false)
+    val enabled = objects.property<Boolean>()
+        .convention(false)
+        .apply(HasConfigurableValue::finalizeValueOnRead)
 
     val projectPath = objects.property<String>()
         .convention(null)
@@ -51,7 +53,15 @@ open class CInteropConfig @Inject constructor(
     objects: ObjectFactory
 ) {
 
-    val enabled = objects.property<Boolean>().convention(false)
+    val enabled = objects.property<Boolean>()
+        .convention(false)
+        .apply(HasConfigurableValue::finalizeValueOnRead)
 
-    val packageName = objects.property<String>().convention(null)
+    val defFile = objects.property<String>()
+        .convention("resource.def")
+        .apply(HasConfigurableValue::finalizeValueOnRead)
+
+    val includeDir = objects.property<String>()
+        .convention("include")
+        .apply(HasConfigurableValue::finalizeValueOnRead)
 }

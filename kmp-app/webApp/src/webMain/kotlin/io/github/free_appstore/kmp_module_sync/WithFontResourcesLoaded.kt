@@ -3,8 +3,8 @@ package io.github.free_appstore.kmp_module_sync
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.font.FontFamily
-import io.github.free_appstore.kmp_module_sync.shared.resources.MiSansVF
-import io.github.free_appstore.kmp_module_sync.shared.resources.SharedRes
+import io.github.free_appstore.kmp_module_sync.shared.generated.resources.MiSansVF
+import io.github.free_appstore.kmp_module_sync.shared.generated.resources.SharedRes
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.preloadFont
 

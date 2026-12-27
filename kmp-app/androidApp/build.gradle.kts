@@ -57,6 +57,6 @@ android {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "io.github.free_appstore.kmp_module_sync.resources"
+    packageOfResClass = "io.github.free_appstore.kmp_module_sync.generated.resources"
     generateResClass = always
 }

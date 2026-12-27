@@ -239,79 +239,90 @@ internal val OHOS_PLUGIN_TARGET_FORBIDDEN = localizedText<List<KotlinTarget>, Li
     }
 }
 
-internal val PACKAGE_NAME_NOT_CONFIGURED = localizedText {
+internal val DEF_FILE_BLANK = localizedText {
     chinese {
-        message {
+        message { "moduleSyncOhosTarget.cinterop.defFile 不允许为空或空字符串" }
+    }
+    english {
+        message { "moduleSyncOhosTarget.cinterop.defFile is not empty or blank" }
+    }
+}
+
+internal val INCLUDE_DIR_BLANK = localizedText {
+    chinese {
+        message { "moduleSyncOhosTarget.cinterop.includeDir 不允许为空或空字符串" }
+    }
+    english {
+        message { "moduleSyncOhosTarget.cinterop.includeDir is not empty or blank" }
+    }
+}
+
+internal val CINTEROP_DIR_NOT_EXIST = localizedText<String, Unit> {
+    chinese {
+        message { cinteropPath ->
+            "你开启了 cinterop 但是目录 $cinteropPath 不存在"
+        }
+    }
+    english {
+        message { cinteropPath ->
+            "You have enabled cinterop, but the directory $cinteropPath does not exist."
+        }
+    }
+}
+
+internal val DEF_FILE_NOT_EXIST = localizedText<String, Unit> {
+    chinese {
+        message { defFilePath ->
+            "$defFilePath 文件不存在"
+        }
+    }
+    english {
+        message { defFilePath ->
+            "The $defFilePath file does not exist"
+        }
+    }
+}
+
+internal val INCLUDE_DIR_NOT_EXIST = localizedText<String, Unit> {
+    chinese {
+        message { includeDirPath ->
+            "$includeDirPath 目录不存在"
+        }
+    }
+    english {
+        message { includeDirPath ->
+            "The $includeDirPath directory does not exist"
+        }
+    }
+}
+
+internal val CINTEROP_NOT_ENABLED_WARNING = localizedText<String, Unit> {
+    chinese {
+        message { cinteropDirPath ->
             """
-            未配置 moduleSyncOhosTarget.cinterop.packageName
-            
+            检测到 cinterop 目录 $cinteropDirPath，但 moduleSyncOhosTarget.cinterop.enabled 未启用
             请在 build.gradle.kts 中配置：
+
+            moduleSyncOhosTarget {
+                cinterop {
+                    enabled.set(true)
+                }
+            }
+            """.trimIndent()
+        }
+    }
+    english {
+        message { cinteropDirPath ->
+            """
+            cinterop directory $cinteropDirPath detected, but moduleSyncOhosTarget.cinterop.enabled is not enabled
+            Please configure in build.gradle.kts:
     
             moduleSyncOhosTarget {
-                harmonyApp {
+                cinterop {
                     enabled.set(true)
-                    packageName.set("<你的 packageName>")   // 不可重复
                 }
             }
-            """.trimIndent()
-        }
-    }
-    english {
-        message {
-            """
-            moduleSyncOhosTarget.cinterop.packageName not configured
-            
-            Please configure in build.gradle.kts:
-            
-            moduleSyncOhosTarget {
-                harmonyApp {
-                    enabled.set(true)
-                    packageName.set("<your packageName>")   // Must not be repeated
-                }
-            }
-            """.trimIndent()
-        }
-    }
-}
-
-internal val PACKAGE_NAME_BLANK = localizedText {
-    chinese {
-        message {
-            """
-            moduleSyncOhosTarget.cinterop.packageName 不允许为空或空字符串
-            """.trimIndent()
-        }
-    }
-    english {
-        message {
-            """
-            moduleSyncOhosTarget.cinterop.packageName must not be empty or blank
-            """.trimIndent()
-        }
-    }
-}
-
-internal val PACKAGE_NAME_INVALID = localizedText<String, Unit> {
-    chinese {
-        message { packageName ->
-            """
-            moduleSyncOhosTarget.cinterop.packageName = "$packageName" 格式不正确
-            
-            正确格式示例: "com.example.app"
-            
-            规则: 每段以字母或下划线开头，仅含字母、数字、下划线，用 '.' 分隔，不允许 '-'
-            """.trimIndent()
-        }
-    }
-    english {
-        message { packageName ->
-            """
-            moduleSyncOhosTarget.cinterop.packageName = "$packageName" is invalid
-            
-            Example: "com.example.app"
-            
-            Rules: each segment starts with a letter or underscore, contains only letters, digits, and underscores, separated by '.', hyphens '-' are not allowed
-            """.trimIndent()
+        """.trimIndent()
         }
     }
 }

@@ -80,7 +80,7 @@ dependencies {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "io.github.free_appstore.kmp_module_sync.shared.resources"
+    packageOfResClass = "io.github.free_appstore.kmp_module_sync.shared.generated.resources"
     nameOfResClass = "SharedRes"
     generateResClass = always
 }
