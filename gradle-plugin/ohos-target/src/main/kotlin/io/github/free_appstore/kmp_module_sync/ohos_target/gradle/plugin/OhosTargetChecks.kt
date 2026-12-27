@@ -15,12 +15,15 @@ internal fun Project.getAndCheckSourceProjectPath(sourceProjectPath: String?): F
     return sourceProjectPath
 }
 
-internal fun Project.getAndCheckHarmonyAppProjectPath(harmonyAppProjectPath: String?): File? {
-    if (harmonyAppProjectPath == null) return null
-    if (harmonyAppProjectPath.isBlank()) {
+internal fun Project.getAndCheckHarmonyAppProjectPath(harmonyApp: HarmonyAppConfig): File? {
+    if (!harmonyApp.enabled.get()) return null
+    val projectPath =
+        harmonyApp.projectPath.orNull
+            ?: throw OhosTargetGradleException(HARMONY_APP_PROJECT_NOT_CONFIGURED.message())
+    if (projectPath.isBlank()) {
         throw OhosTargetGradleException(HARMONY_APP_PROJECT_PATH_BLANK.message())
     }
-    val harmonyAppProjectPath = file(harmonyAppProjectPath)
+    val harmonyAppProjectPath = file(projectPath)
     if (!harmonyAppProjectPath.exists()) {
         throw OhosTargetGradleException(HARMONY_APP_PROJECT_PATH_NOT_EXISTS.message(harmonyAppProjectPath.path))
     }

@@ -18,6 +18,7 @@ class KmpModuleSyncSettings : PersistentStateComponent<KmpModuleSyncSettings.Sta
     class State {
         var projectLocation: String = DEFAULT_PROJECT_LOCATION
         var groupDependencies: Boolean = true
+        var openRunWindowOnStart: Boolean = DEFAULT_OPEN_RUN_WINDOW_ON_START
         var defaultTemplateSource: String = DEFAULT_TEMPLATE_SOURCE
         var defaultDependencySource: String = DEFAULT_DEPENDENCY_SOURCE
         var defaultCreateGitRepository: Boolean = true
@@ -47,6 +48,12 @@ class KmpModuleSyncSettings : PersistentStateComponent<KmpModuleSyncSettings.Sta
             ApplicationManager.getApplication()?.messageBus
                 ?.syncPublisher(GROUP_DEPENDENCIES_CHANGED)
                 ?.groupDependenciesChanged(value)
+        }
+
+    var openRunWindowOnStart: Boolean
+        get() = state.openRunWindowOnStart
+        set(value) {
+            state.openRunWindowOnStart = value
         }
 
     var defaultTemplateSource: String
@@ -85,6 +92,7 @@ class KmpModuleSyncSettings : PersistentStateComponent<KmpModuleSyncSettings.Sta
 
     companion object {
         const val DEFAULT_PROJECT_LOCATION = "~/IdeaProjects"
+        const val DEFAULT_OPEN_RUN_WINDOW_ON_START = false
         const val DEFAULT_TEMPLATE_SOURCE = "Github"
         const val DEFAULT_DEPENDENCY_SOURCE = "默认"
         private val VALID_TEMPLATE_SOURCES =

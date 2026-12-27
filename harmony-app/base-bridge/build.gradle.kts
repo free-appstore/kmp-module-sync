@@ -30,5 +30,4 @@ compose.resources {
 moduleSyncOhosTarget {
     locale = Locale.CHINESE
     sourceProjectPath = "../../kmp-app/base"
-    packageName = "io.github.free_appstore.kmp_module_sync.base"
 }

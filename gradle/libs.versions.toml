@@ -103,10 +103,5 @@ core-common = [
     'compose-ui-tooling-preview',
 ]
 base-common = [
-    'compose-runtime',
-    'compose-foundation',
-    'compose-material3',
-    'compose-ui',
-    'compose-components-resources',
-    'compose-ui-tooling-preview',
+
 ]

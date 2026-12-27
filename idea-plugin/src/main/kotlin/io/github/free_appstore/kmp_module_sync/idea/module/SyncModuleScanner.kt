@@ -37,7 +37,8 @@ internal data class SyncModule(
     val testDependencies: List<CatalogDependency> = emptyList(),
     val gradlePlugins: List<GradlePluginInfo> = emptyList(),
     val targetProjectPath: String? = null,
-    val sourceProjectPath: String? = null
+    val sourceProjectPath: String? = null,
+    val harmonyAppProjectPath: String? = null
 )
 
 /**
@@ -115,8 +116,10 @@ internal object SyncModuleScanner {
         val gradlePlugins = parseGradlePlugins(pluginsBlock, buildText, buildFile.path, catalog)
         val targetProjectPath = findTopLevelBlock(buildText, "moduleSyncSource")
             ?.text?.let { extractProjectPath(it, "targetProjectPath") }
-        val sourceProjectPath = findTopLevelBlock(buildText, "moduleSyncOhosTarget")
-            ?.text?.let { extractProjectPath(it, "sourceProjectPath") }
+        val ohosTargetBlockText = findTopLevelBlock(buildText, "moduleSyncOhosTarget")?.text
+        val sourceProjectPath = ohosTargetBlockText?.let { extractProjectPath(it, "sourceProjectPath") }
+        val harmonyAppProjectPath = ohosTargetBlockText
+            ?.let { extractProjectPath(it, "harmonyAppProjectPath") }
         val directoryPath = Paths.get(moduleDirectory.path).toAbsolutePath().normalize().toString()
         return SyncModule(
             relativePath = relativePath,
@@ -126,7 +129,8 @@ internal object SyncModuleScanner {
             testDependencies = testDependencies,
             gradlePlugins = gradlePlugins,
             targetProjectPath = targetProjectPath,
-            sourceProjectPath = sourceProjectPath
+            sourceProjectPath = sourceProjectPath,
+            harmonyAppProjectPath = harmonyAppProjectPath
         )
     }
 

@@ -81,6 +81,10 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
             isGroupDependencies = { settings.groupDependencies },
             onGroupDependenciesChanged = { selected ->
                 settings.groupDependencies = selected
+            },
+            isOpenRunWindowOnStart = { settings.openRunWindowOnStart },
+            onOpenRunWindowOnStartChanged = { selected ->
+                settings.openRunWindowOnStart = selected
             }
         )
         val statusRefreshAlarm = Alarm(Alarm.ThreadToUse.SWING_THREAD, project)
@@ -170,7 +174,9 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
         val expandedKeys = captureExpandedKeys(tree)
         val modules = SyncModuleScanner.scan(project)
         val root = DefaultMutableTreeNode()
-        SyncModulePairing.pair(modules).forEach { pair ->
+        val pairs = SyncModulePairing.pair(modules)
+            .sortedBy { if (it.hasHarmonyAppProjectPath) 0 else 1 }
+        pairs.forEach { pair ->
             val pairNode = PairTreeNode(pair, ModuleSyncStatusEvaluator.evaluate(pair))
             val pairTree = DefaultMutableTreeNode(pairNode)
             if (groupDependencies) {

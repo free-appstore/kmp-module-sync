@@ -5,7 +5,9 @@ import com.intellij.openapi.actionSystem.*
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
+import com.intellij.ui.ColorUtil
 import com.intellij.ui.treeStructure.Tree
+import com.intellij.util.ui.UIUtil
 import io.github.free_appstore.kmp_module_sync.idea.module.DependencyVersionPair
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
@@ -59,12 +61,25 @@ internal class ModuleContextMenu(
         return DefaultActionGroup().apply {
             add(
                 createAction(
-                    text = "同步公共源集至目标",
+                    text = syncTitleWithStatus(pairNode),
                     icon = AllIcons.Actions.Refresh,
                     enabled = pair.source != null
                 ) {
                     pair.source?.let { source ->
-                        SyncTaskRunner.syncCommonToTarget(project, source) {
+                        SyncTaskRunner.syncCommonMainToTarget(project, source) {
+                            onSyncRequested()
+                        }
+                    }
+                }
+            )
+            add(
+                createAction(
+                    text = "同步公共（测试）源集至目标",
+                    icon = AllIcons.Actions.Refresh,
+                    enabled = pair.source != null
+                ) {
+                    pair.source?.let { source ->
+                        SyncTaskRunner.syncCommonTestToTarget(project, source) {
                             onSyncRequested()
                         }
                     }
@@ -81,19 +96,21 @@ internal class ModuleContextMenu(
                     }
                 }
             )
-            addSeparator()
-            PublishVariant.entries.forEach { variant ->
-                add(
-                    createAction(
-                        text = "发布 ${variant.label} 至 HarmonyApp",
-                        icon = variant.icon,
-                        enabled = pair.target != null
-                    ) {
-                        pair.target?.let { target ->
-                            SyncTaskRunner.publishToHarmonyApp(project, target, variant)
+            if (pair.hasHarmonyAppProjectPath) {
+                addSeparator()
+                PublishVariant.entries.forEach { variant ->
+                    add(
+                        createAction(
+                            text = "发布 ${variant.label} 至 HarmonyApp",
+                            icon = variant.icon,
+                            enabled = pair.target != null
+                        ) {
+                            pair.target?.let { target ->
+                                SyncTaskRunner.publishToHarmonyApp(project, target, variant)
+                            }
                         }
-                    }
-                )
+                    )
+                }
             }
             addSeparator()
             add(
@@ -118,6 +135,16 @@ internal class ModuleContextMenu(
                     }
                 }
             )
+        }
+    }
+
+    private fun syncTitleWithStatus(pairNode: PairTreeNode): String {
+        val statusLabel = "（${pairNode.syncStatus.label}）"
+        return if (pairNode.syncStatus == ModuleSyncStatus.UNSYNCED) {
+            val gray = ColorUtil.toHex(UIUtil.getInactiveTextColor())
+            """<html>同步公共源集至目标 <font color="#$gray">$statusLabel</font></html>"""
+        } else {
+            "<html>同步公共源集至目标 $statusLabel</html>"
         }
     }
 

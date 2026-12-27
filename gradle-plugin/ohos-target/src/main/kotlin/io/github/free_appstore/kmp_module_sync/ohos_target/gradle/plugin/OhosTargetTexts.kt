@@ -53,11 +53,28 @@ internal val SOURCE_PROJECT_PATH_NOT_EXISTS = localizedText<String, Unit> {
     }
 }
 
+internal val HARMONY_APP_PROJECT_NOT_CONFIGURED = localizedText {
+    chinese {
+        message {
+            """
+            moduleSyncOhosTarget.harmonyApp.projectPath 未配置
+            """.trimIndent()
+        }
+    }
+    english {
+        message {
+            """
+            moduleSyncOhosTarget.harmonyApp.projectPath is not configured
+            """.trimIndent()
+        }
+    }
+}
+
 internal val HARMONY_APP_PROJECT_PATH_BLANK = localizedText {
     chinese {
         message {
             """
-            moduleSyncOhosTarget.harmonyAppProjectPath 不允许为空字符或空白字符串
+            moduleSyncOhosTarget.harmonyApp.projectPath 不允许为空字符或空白字符串
             
             只允许设置 默认值 null 或 harmonyApp 的项目路径
             """.trimIndent()
@@ -66,7 +83,7 @@ internal val HARMONY_APP_PROJECT_PATH_BLANK = localizedText {
     english {
         message {
             """
-            moduleSyncOhosTarget.harmonyAppProjectPath must not be empty or a blank.
+            moduleSyncOhosTarget.harmonyApp.projectPath must not be empty or a blank.
             
             Only the default value null or the project path of harmonyApp is allowed.
             """.trimIndent()
@@ -226,12 +243,15 @@ internal val PACKAGE_NAME_NOT_CONFIGURED = localizedText {
     chinese {
         message {
             """
-            未配置 moduleSyncOhosTarget.packageName
+            未配置 moduleSyncOhosTarget.cinterop.packageName
             
             请在 build.gradle.kts 中配置：
     
             moduleSyncOhosTarget {
-                packageName.set("<your packageName>")   // 不可重复
+                harmonyApp {
+                    enabled.set(true)
+                    packageName.set("<你的 packageName>")   // 不可重复
+                }
             }
             """.trimIndent()
         }
@@ -239,12 +259,15 @@ internal val PACKAGE_NAME_NOT_CONFIGURED = localizedText {
     english {
         message {
             """
-            moduleSyncOhosTarget.packageName not configured
+            moduleSyncOhosTarget.cinterop.packageName not configured
             
             Please configure in build.gradle.kts:
             
             moduleSyncOhosTarget {
-                packageName.set("<your packageName>")   // Must not be repeated
+                harmonyApp {
+                    enabled.set(true)
+                    packageName.set("<your packageName>")   // Must not be repeated
+                }
             }
             """.trimIndent()
         }
@@ -255,14 +278,14 @@ internal val PACKAGE_NAME_BLANK = localizedText {
     chinese {
         message {
             """
-            moduleSyncOhosTarget.packageName 不允许为空或空字符串
+            moduleSyncOhosTarget.cinterop.packageName 不允许为空或空字符串
             """.trimIndent()
         }
     }
     english {
         message {
             """
-            moduleSyncOhosTarget.packageName must not be empty or blank
+            moduleSyncOhosTarget.cinterop.packageName must not be empty or blank
             """.trimIndent()
         }
     }
@@ -272,7 +295,7 @@ internal val PACKAGE_NAME_INVALID = localizedText<String, Unit> {
     chinese {
         message { packageName ->
             """
-            moduleSyncOhosTarget.packageName = "$packageName" 格式不正确
+            moduleSyncOhosTarget.cinterop.packageName = "$packageName" 格式不正确
             
             正确格式示例: "com.example.app"
             
@@ -283,7 +306,7 @@ internal val PACKAGE_NAME_INVALID = localizedText<String, Unit> {
     english {
         message { packageName ->
             """
-            moduleSyncOhosTarget.packageName = "$packageName" is invalid
+            moduleSyncOhosTarget.cinterop.packageName = "$packageName" is invalid
             
             Example: "com.example.app"
             

@@ -28,14 +28,10 @@ internal class OhosTargetGradlePlugin : Plugin<Project> {
         target.afterEvaluate {
             LocalizedTextBuilder.locale.set(ext.locale.get())
             val sourceProjectPath = this.getAndCheckSourceProjectPath(ext.sourceProjectPath.orNull)
-            val harmonyAppProjectPath = this.getAndCheckHarmonyAppProjectPath(ext.harmonyAppProjectPath.orNull)
+            val harmonyAppProjectPath = this.getAndCheckHarmonyAppProjectPath(ext.harmonyApp)
 
             configureKotlinMultiplatform(sourceProjectPath)
             configureCompose()
-
-            if (!pluginManager.hasPlugin(PluginIds.KOTLIN_COMPOSE)) {
-                throw OhosTargetGradleException(PLUGIN_NOT_APPLIED.message(PluginIds.KOTLIN_COMPOSE))
-            }
 
             if (harmonyAppProjectPath != null) {
                 registerPublishDebugBinariesToHarmonyAppTask(target, harmonyAppProjectPath)
@@ -97,36 +93,37 @@ internal class OhosTargetGradlePlugin : Plugin<Project> {
         }
 
         val ext = this.extensions.getByType<OhosTargetExtension>()
-        val packageName = ext.packageName.orNull
-            ?: throw OhosTargetGradleException(PACKAGE_NAME_NOT_CONFIGURED.message())
+        if (ext.cinterop.enabled.get()) {
+            val packageName = ext.cinterop.packageName.orNull
+                ?: throw OhosTargetGradleException(PACKAGE_NAME_NOT_CONFIGURED.message())
 
-        if (packageName.isBlank()) {
-            throw OhosTargetGradleException(PACKAGE_NAME_BLANK.message())
-        }
-        if (!packageName.matches(packageNameRegex)) {
-            throw OhosTargetGradleException(PACKAGE_NAME_INVALID.message(packageName))
-        }
+            if (packageName.isBlank()) {
+                throw OhosTargetGradleException(PACKAGE_NAME_BLANK.message())
+            }
+            if (!packageName.matches(packageNameRegex)) {
+                throw OhosTargetGradleException(PACKAGE_NAME_INVALID.message(packageName))
+            }
 
-        ohosTargets.forEach { ohosTarget ->
-            ohosTarget.compilations.getByName("main") {
-                cinterops.create("resource") {
-                    defFile(sourceProjectPath.resolve("src/ohosMain/cinterop/resource.def"))
-                    includeDirs(sourceProjectPath.resolve("src/ohosMain/cinterop/include"))
-                    packageName(packageName)
+            ohosTargets.forEach { ohosTarget ->
+                ohosTarget.compilations.getByName("main") {
+                    cinterops.create("resource") {
+                        defFile(sourceProjectPath.resolve("src/ohosMain/cinterop/resource.def"))
+                        includeDirs(sourceProjectPath.resolve("src/ohosMain/cinterop/include"))
+                        packageName(packageName)
+                    }
                 }
             }
         }
     }
 
     private fun Project.configureCompose() {
-        if (!pluginManager.hasPlugin(PluginIds.COMPOSE)) {
-            throw OhosTargetGradleException(PLUGIN_NOT_APPLIED.message(PluginIds.COMPOSE))
+        pluginManager.withPlugin(PluginIds.COMPOSE) {
+            val compose = extensions.getByType<ComposeExtension>()
+            val resources = compose.extensions.getByType<ResourcesExtension>()
+            resources.customDirectory(
+                sourceSetName = "commonMain",
+                directoryProvider = layout.buildDirectory.dir("generated/kmpModuleSync/src/commonMain/composeResources")
+            )
         }
-        val compose = this.extensions.getByType<ComposeExtension>()
-        val resources = compose.extensions.getByType<ResourcesExtension>()
-        resources.customDirectory(
-            sourceSetName = "commonMain",
-            directoryProvider = layout.buildDirectory.dir("generated/kmpModuleSync/src/commonMain/composeResources")
-        )
     }
 }

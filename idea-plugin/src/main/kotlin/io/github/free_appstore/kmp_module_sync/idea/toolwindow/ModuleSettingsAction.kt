@@ -17,7 +17,9 @@ internal class ModuleSettingsAction(
     private val tree: Tree,
     private val project: Project,
     private val isGroupDependencies: () -> Boolean,
-    private val onGroupDependenciesChanged: (Boolean) -> Unit
+    private val onGroupDependenciesChanged: (Boolean) -> Unit,
+    private val isOpenRunWindowOnStart: () -> Boolean,
+    private val onOpenRunWindowOnStartChanged: (Boolean) -> Unit
 ) : DumbAwareAction() {
 
     init {
@@ -42,6 +44,19 @@ internal class ModuleSettingsAction(
                 onGroupDependenciesChanged(state)
             }
         }
+        val openRunWindowToggleAction = object : ToggleAction(
+            "启动时打开运行窗口",
+            "开启后执行同步或发布任务时会自动打开“运行”工具窗口",
+            null
+        ) {
+            override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
+            override fun isSelected(e: AnActionEvent): Boolean = isOpenRunWindowOnStart()
+
+            override fun setSelected(e: AnActionEvent, state: Boolean) {
+                onOpenRunWindowOnStartChanged(state)
+            }
+        }
         val openSettingsAction = object : DumbAwareAction() {
             init {
                 templatePresentation.icon =
@@ -59,6 +74,7 @@ internal class ModuleSettingsAction(
         }
         val actionGroup = DefaultActionGroup().apply {
             add(toggleAction)
+            add(openRunWindowToggleAction)
             addSeparator()
             add(openSettingsAction)
         }

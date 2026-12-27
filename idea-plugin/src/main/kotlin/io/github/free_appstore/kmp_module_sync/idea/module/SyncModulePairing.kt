@@ -33,7 +33,14 @@ internal data class SyncModulePair(
     val dependencyGroups: List<DependencyGroup>,
     val testDependencyGroups: List<DependencyGroup>,
     val pluginGroup: DependencyGroup?
-)
+) {
+
+    /**
+     * 是否配置了 `moduleSyncOhosTarget.harmonyAppProjectPath`，只有配置后才能发布到 HarmonyApp。
+     */
+    val hasHarmonyAppProjectPath: Boolean
+        get() = !target?.harmonyAppProjectPath.isNullOrBlank()
+}
 
 /**
  * 根据 source 的 targetProjectPath 与 ohos-target 的 sourceProjectPath 将模块两两绑定。

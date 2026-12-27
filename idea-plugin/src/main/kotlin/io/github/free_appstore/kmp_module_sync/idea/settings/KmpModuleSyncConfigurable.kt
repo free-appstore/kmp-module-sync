@@ -14,6 +14,7 @@ import io.github.free_appstore.kmp_module_sync.idea.wizard.TemplateOption
 class KmpModuleSyncConfigurable : BoundConfigurable("KMP Module Sync") {
 
     private var groupDependenciesCheckBox: JBCheckBox? = null
+    private var openRunWindowOnStartCheckBox: JBCheckBox? = null
     private var defaultTemplateSourceComboBox: ComboBox<String>? = null
     private var defaultDependencySourceComboBox: ComboBox<String>? = null
     private var defaultCreateGitRepositoryCheckBox: JBCheckBox? = null
@@ -27,6 +28,13 @@ class KmpModuleSyncConfigurable : BoundConfigurable("KMP Module Sync") {
                         groupDependenciesCheckBox = this
                     }
                     .comment("开启后依赖项按 group 分类显示，关闭后合并显示 group:name")
+            }
+            row {
+                checkBox("启动时打开运行窗口")
+                    .applyToComponent {
+                        openRunWindowOnStartCheckBox = this
+                    }
+                    .comment("开启后执行同步或发布任务时会自动打开“运行”工具窗口")
             }
         }
         group("生成器设置") {
@@ -58,6 +66,7 @@ class KmpModuleSyncConfigurable : BoundConfigurable("KMP Module Sync") {
         onReset {
             val settings = KmpModuleSyncSettings.getInstance()
             groupDependenciesCheckBox?.isSelected = settings.groupDependencies
+            openRunWindowOnStartCheckBox?.isSelected = settings.openRunWindowOnStart
             defaultTemplateSourceComboBox?.selectedItem = settings.defaultTemplateSource
             defaultDependencySourceComboBox?.selectedItem = settings.defaultDependencySource
             defaultCreateGitRepositoryCheckBox?.isSelected = settings.defaultCreateGitRepository
@@ -66,6 +75,9 @@ class KmpModuleSyncConfigurable : BoundConfigurable("KMP Module Sync") {
         onApply {
             val settings = KmpModuleSyncSettings.getInstance()
             settings.groupDependencies = groupDependenciesCheckBox?.isSelected ?: true
+            settings.openRunWindowOnStart =
+                openRunWindowOnStartCheckBox?.isSelected
+                    ?: KmpModuleSyncSettings.DEFAULT_OPEN_RUN_WINDOW_ON_START
             settings.defaultTemplateSource = defaultTemplateSourceComboBox?.selectedItem as? String
                 ?: KmpModuleSyncSettings.DEFAULT_TEMPLATE_SOURCE
             settings.defaultDependencySource = defaultDependencySourceComboBox?.selectedItem as? String
@@ -76,6 +88,9 @@ class KmpModuleSyncConfigurable : BoundConfigurable("KMP Module Sync") {
         onIsModified {
             val settings = KmpModuleSyncSettings.getInstance()
             (groupDependenciesCheckBox?.isSelected ?: true) != settings.groupDependencies ||
+                (openRunWindowOnStartCheckBox?.isSelected
+                    ?: KmpModuleSyncSettings.DEFAULT_OPEN_RUN_WINDOW_ON_START) !=
+                settings.openRunWindowOnStart ||
                 (defaultTemplateSourceComboBox?.selectedItem as? String ?: settings.defaultTemplateSource) !=
                 settings.defaultTemplateSource ||
                 (defaultDependencySourceComboBox?.selectedItem as? String ?: settings.defaultDependencySource) !=

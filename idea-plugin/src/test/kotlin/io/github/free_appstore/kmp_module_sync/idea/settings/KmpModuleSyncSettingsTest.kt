@@ -11,10 +11,15 @@ class KmpModuleSyncSettingsTest : BasePlatformTestCase() {
         assertSame(service, KmpModuleSyncSettings.getInstance())
         assertEquals(KmpModuleSyncSettings.DEFAULT_PROJECT_LOCATION, service.projectLocation)
         assertEquals(true, service.groupDependencies)
+        assertEquals(false, service.openRunWindowOnStart)
         service.groupDependencies = false
         assertEquals(false, service.groupDependencies)
         service.groupDependencies = true
         assertEquals(true, service.groupDependencies)
+        service.openRunWindowOnStart = true
+        assertEquals(true, service.openRunWindowOnStart)
+        service.openRunWindowOnStart = false
+        assertEquals(false, service.openRunWindowOnStart)
         assertEquals(KmpModuleSyncSettings.DEFAULT_TEMPLATE_SOURCE, service.defaultTemplateSource)
         assertEquals(KmpModuleSyncSettings.DEFAULT_DEPENDENCY_SOURCE, service.defaultDependencySource)
         assertEquals(true, service.defaultCreateGitRepository)

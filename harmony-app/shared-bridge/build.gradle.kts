@@ -55,6 +55,12 @@ compose.resources {
 moduleSyncOhosTarget {
     locale = Locale.CHINESE
     sourceProjectPath = "../../kmp-app/shared"
-    harmonyAppProjectPath = "../harmonyApp"
-    packageName = "io.github.free_appstore.kmp_module_sync.shared"
+    harmonyApp {
+        enabled = true
+        projectPath = "../harmonyApp"
+    }
+    cinterop {
+        enabled = true
+        packageName = "io.github.free_appstore.kmp_module_sync.shared"
+    }
 }

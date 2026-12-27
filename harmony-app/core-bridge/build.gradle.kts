@@ -31,5 +31,8 @@ compose.resources {
 moduleSyncOhosTarget {
     locale = Locale.CHINESE
     sourceProjectPath = "../../kmp-app/core"
-    packageName = "io.github.free_appstore.kmp_module_sync.core"
+//    cinterop {
+//        enabled = true
+//        packageName = "io.github.free_appstore.kmp_module_sync.core"
+//    }
 }
