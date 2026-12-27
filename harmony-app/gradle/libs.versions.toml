@@ -56,11 +56,11 @@ shared-bridge-common-test = [
     'kotlin-test'
 ]
 
-multi-test-bridge-ohos-api = [
+core-bridge-ohos-api = [
     'compose-multiplatform-export'
 ]
 
-multi-test-bridge-common = [
+core-bridge-common = [
     'kotlinx-coroutines-core',
     'compose-runtime',
     'compose-foundation',
@@ -68,7 +68,20 @@ multi-test-bridge-common = [
     'compose-ui',
     'compose-components-resources',
     'compose-ui-tooling-preview',
-    'androidx-lifecycle-viewmodel',
-    'androidx-lifecycle-runtime-compose',
-    'androidx-lifecycle-viewmodel-compose'
+    'androidx-lifecycle-viewmodel'
+]
+
+base-bridge-common = [
+    'kotlinx-coroutines-core',
+    'compose-runtime',
+    'compose-foundation',
+    'compose-material3',
+    'compose-ui',
+    'compose-components-resources',
+    'compose-ui-tooling-preview',
+    'androidx-lifecycle-viewmodel'
+]
+
+base-bridge-ohos-api = [
+    'compose-multiplatform-export'
 ]

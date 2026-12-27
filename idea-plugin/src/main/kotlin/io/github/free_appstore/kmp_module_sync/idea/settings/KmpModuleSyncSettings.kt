@@ -18,6 +18,10 @@ class KmpModuleSyncSettings : PersistentStateComponent<KmpModuleSyncSettings.Sta
     class State {
         var projectLocation: String = DEFAULT_PROJECT_LOCATION
         var groupDependencies: Boolean = true
+        var defaultTemplateSource: String = DEFAULT_TEMPLATE_SOURCE
+        var defaultDependencySource: String = DEFAULT_DEPENDENCY_SOURCE
+        var defaultCreateGitRepository: Boolean = true
+        var defaultIncludeTests: Boolean = false
     }
 
     /**
@@ -45,6 +49,34 @@ class KmpModuleSyncSettings : PersistentStateComponent<KmpModuleSyncSettings.Sta
                 ?.groupDependenciesChanged(value)
         }
 
+    var defaultTemplateSource: String
+        get() = state.defaultTemplateSource.takeIf { it in VALID_TEMPLATE_SOURCES }
+            ?: DEFAULT_TEMPLATE_SOURCE
+        set(value) {
+            state.defaultTemplateSource = value.takeIf { it in VALID_TEMPLATE_SOURCES }
+                ?: DEFAULT_TEMPLATE_SOURCE
+        }
+
+    var defaultDependencySource: String
+        get() = state.defaultDependencySource.takeIf { it in VALID_DEPENDENCY_SOURCES }
+            ?: DEFAULT_DEPENDENCY_SOURCE
+        set(value) {
+            state.defaultDependencySource = value.takeIf { it in VALID_DEPENDENCY_SOURCES }
+                ?: DEFAULT_DEPENDENCY_SOURCE
+        }
+
+    var defaultCreateGitRepository: Boolean
+        get() = state.defaultCreateGitRepository
+        set(value) {
+            state.defaultCreateGitRepository = value
+        }
+
+    var defaultIncludeTests: Boolean
+        get() = state.defaultIncludeTests
+        set(value) {
+            state.defaultIncludeTests = value
+        }
+
     override fun getState(): State = state
 
     override fun loadState(state: State) {
@@ -53,6 +85,11 @@ class KmpModuleSyncSettings : PersistentStateComponent<KmpModuleSyncSettings.Sta
 
     companion object {
         const val DEFAULT_PROJECT_LOCATION = "~/IdeaProjects"
+        const val DEFAULT_TEMPLATE_SOURCE = "Github"
+        const val DEFAULT_DEPENDENCY_SOURCE = "默认"
+        private val VALID_TEMPLATE_SOURCES =
+            setOf("Github", "Github 测试版", "GitCode", "GitCode 测试版")
+        private val VALID_DEPENDENCY_SOURCES = setOf("默认", "阿里云", "腾讯云")
 
         val GROUP_DEPENDENCIES_CHANGED: Topic<GroupDependenciesListener> = Topic.create(
             "KMP Module Sync group dependencies changed",

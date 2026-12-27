@@ -18,6 +18,13 @@ internal object CreateButtonLocalizer {
     private val ORIGINAL_TEXT_KEY = Key.create<String>("kmp.module.sync.createButton.originalText")
     private val ORIGINAL_ACTION_NAME_KEY =
         Key.create<String>("kmp.module.sync.createButton.originalActionName")
+    private val CREATE_ENABLED_KEY = Key.create<Boolean>("kmp.module.sync.createButton.enabled")
+
+    fun setCreateEnabled(component: JComponent, enabled: Boolean) {
+        component.putClientProperty(CREATE_ENABLED_KEY, enabled)
+        val root = rootOf(component) ?: return
+        findButtons(root).filter(::isCreateButton).forEach { it.isEnabled = enabled }
+    }
 
     fun attach(component: JComponent) {
         component.addHierarchyListener { event ->
@@ -34,7 +41,8 @@ internal object CreateButtonLocalizer {
 
     private fun apply(component: JComponent) {
         val root = rootOf(component) ?: return
-        findButtons(root).forEach { button ->
+        val buttons = findButtons(root)
+        buttons.forEach { button ->
             val text = button.text ?: return@forEach
             if (normalize(text) != "Create") return@forEach
             val action = button.action
@@ -46,6 +54,8 @@ internal object CreateButtonLocalizer {
             button.putClientProperty(ORIGINAL_TEXT_KEY, text)
             button.text = "创建"
         }
+        val enabled = component.getClientProperty(CREATE_ENABLED_KEY) as? Boolean ?: return
+        buttons.filter(::isCreateButton).forEach { it.isEnabled = enabled }
     }
 
     private fun restore(component: JComponent) {
@@ -86,6 +96,22 @@ internal object CreateButtonLocalizer {
         }
     }
 
+    private fun isCreateButton(button: JButton): Boolean {
+        if (normalizeButtonLabel(button.text) in CREATE_LABELS) return true
+        return normalizeButtonLabel(button.action?.getValue(Action.NAME)?.toString()) in CREATE_LABELS
+    }
+
+    private fun normalizeButtonLabel(text: String?): String =
+        text.orEmpty()
+            .replace("&", "")
+            .trim()
+            .replace(MNEMONIC_SUFFIX, "")
+            .trimEnd('…', '.')
+            .trim()
+
     private fun normalize(text: String): String =
         text.replace("&", "").trim().trimEnd('…', '.').trim()
+
+    private val CREATE_LABELS = setOf("Create", "创建")
+    private val MNEMONIC_SUFFIX = Regex("""[（(][A-Za-z0-9][）)]$""")
 }

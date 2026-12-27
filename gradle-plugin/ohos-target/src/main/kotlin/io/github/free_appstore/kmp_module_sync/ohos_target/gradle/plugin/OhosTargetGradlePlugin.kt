@@ -1,8 +1,13 @@
+@file:Suppress("UnstableApiUsage")
+
 package io.github.free_appstore.kmp_module_sync.ohos_target.gradle.plugin
 
 import io.github.free_appstore.kmp_module_sync.ohos_target.gradle.plugin.task.registerPublishDebugBinariesToHarmonyAppTask
 import io.github.free_appstore.kmp_module_sync.ohos_target.gradle.plugin.task.registerPublishReleaseBinariesToHarmonyAppTask
-import io.github.free_appstore.kmp_module_sync.util.gradle.plugin.LocalizedMessage
+import io.github.free_appstore.kmp_module_sync.util.gradle.plugin.LocalizedTextBuilder
+import io.github.free_appstore.kmp_module_sync.util.gradle.plugin.PluginIds
+import io.github.free_appstore.kmp_module_sync.util.gradle.plugin.message
+import io.github.free_appstore.kmp_module_sync.util.gradle.plugin.resolutions
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.create
@@ -16,38 +21,48 @@ import java.io.File
 @Suppress("unused")
 internal class OhosTargetGradlePlugin : Plugin<Project> {
 
+    private val packageNameRegex = """^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*$""".toRegex()
+
     override fun apply(target: Project) {
         val ext = target.extensions.create<OhosTargetExtension>("moduleSyncOhosTarget")
         target.afterEvaluate {
-            LocalizedMessage.currentLocale.set(ext.locale.get())
+            LocalizedTextBuilder.locale.set(ext.locale.get())
             val sourceProjectPath = this.getAndCheckSourceProjectPath(ext.sourceProjectPath.orNull)
-                ?: return@afterEvaluate
+            val harmonyAppProjectPath = this.getAndCheckHarmonyAppProjectPath(ext.harmonyAppProjectPath.orNull)
 
-            configureKotlinMultiplatform(sourceProjectPath) ?: return@afterEvaluate
-            configureCompose() ?: return@afterEvaluate
+            configureKotlinMultiplatform(sourceProjectPath)
+            configureCompose()
 
-            if (!pluginManager.hasPlugin("org.jetbrains.kotlin.plugin.compose")) {
-                this.logger.error(PLUGIN_NOT_APPLIED.get("org.jetbrains.kotlin.plugin.compose"))
-                return@afterEvaluate
+            if (!pluginManager.hasPlugin(PluginIds.KOTLIN_COMPOSE)) {
+                throw OhosTargetGradleException(PLUGIN_NOT_APPLIED.message(PluginIds.KOTLIN_COMPOSE))
             }
 
-            registerPublishDebugBinariesToHarmonyAppTask(target)
-            registerPublishReleaseBinariesToHarmonyAppTask(target)
+            if (harmonyAppProjectPath != null) {
+                registerPublishDebugBinariesToHarmonyAppTask(target, harmonyAppProjectPath)
+                registerPublishReleaseBinariesToHarmonyAppTask(target, harmonyAppProjectPath)
+            }
         }
     }
 
-    private fun Project.configureKotlinMultiplatform(sourceProjectPath: File): Unit? {
-        if (!pluginManager.hasPlugin("org.jetbrains.kotlin.multiplatform")) {
-            this.logger.error(PLUGIN_NOT_APPLIED.get("org.jetbrains.kotlin.multiplatform"))
-            return null
+    private fun Project.configureKotlinMultiplatform(sourceProjectPath: File) {
+        if (!pluginManager.hasPlugin(PluginIds.KOTLIN_MULTIPLATFORM)) {
+            throw OhosTargetGradleException(PLUGIN_NOT_APPLIED.message(PluginIds.KOTLIN_MULTIPLATFORM))
         }
         val kmp = this.extensions.getByType<KotlinMultiplatformExtension>()
         val ohosTargets = kmp.targets
             .filter { it.name.contains("ohos", ignoreCase = true) }
             .filterIsInstance<KotlinNativeTarget>()
         if (ohosTargets.isEmpty()) {
-            this.logger.error(OHOS_TARGET_NOT_FOUND.get("org.jetbrains.kotlin.multiplatform"))
-            return null
+            throw OhosTargetGradleException(OHOS_TARGET_NOT_FOUND.message(PluginIds.KOTLIN_MULTIPLATFORM))
+        }
+        val forbiddenTargets = kmp.targets
+            .filterNot { it.name.contains("ohos", ignoreCase = true) }
+            .filterNot { it.name == "metadata" }
+        if (forbiddenTargets.isNotEmpty()) {
+            throw OhosTargetGradleException(
+                message = OHOS_PLUGIN_TARGET_FORBIDDEN.message(forbiddenTargets),
+                resolutions = OHOS_PLUGIN_TARGET_FORBIDDEN.resolutions(forbiddenTargets)
+            )
         }
 
         val buildDirectory = this.layout.buildDirectory.get()
@@ -81,22 +96,31 @@ internal class OhosTargetGradlePlugin : Plugin<Project> {
             }
         }
 
+        val ext = this.extensions.getByType<OhosTargetExtension>()
+        val packageName = ext.packageName.orNull
+            ?: throw OhosTargetGradleException(PACKAGE_NAME_NOT_CONFIGURED.message())
+
+        if (packageName.isBlank()) {
+            throw OhosTargetGradleException(PACKAGE_NAME_BLANK.message())
+        }
+        if (!packageName.matches(packageNameRegex)) {
+            throw OhosTargetGradleException(PACKAGE_NAME_INVALID.message(packageName))
+        }
+
         ohosTargets.forEach { ohosTarget ->
             ohosTarget.compilations.getByName("main") {
                 cinterops.create("resource") {
                     defFile(sourceProjectPath.resolve("src/ohosMain/cinterop/resource.def"))
                     includeDirs(sourceProjectPath.resolve("src/ohosMain/cinterop/include"))
+                    packageName(packageName)
                 }
             }
         }
-
-        return Unit
     }
 
-    private fun Project.configureCompose(): Unit? {
-        if (!pluginManager.hasPlugin("org.jetbrains.compose")) {
-            this.logger.error(PLUGIN_NOT_APPLIED.get("org.jetbrains.compose"))
-            return null
+    private fun Project.configureCompose() {
+        if (!pluginManager.hasPlugin(PluginIds.COMPOSE)) {
+            throw OhosTargetGradleException(PLUGIN_NOT_APPLIED.message(PluginIds.COMPOSE))
         }
         val compose = this.extensions.getByType<ComposeExtension>()
         val resources = compose.extensions.getByType<ResourcesExtension>()
@@ -104,6 +128,5 @@ internal class OhosTargetGradlePlugin : Plugin<Project> {
             sourceSetName = "commonMain",
             directoryProvider = layout.buildDirectory.dir("generated/kmpModuleSync/src/commonMain/composeResources")
         )
-        return Unit
     }
 }

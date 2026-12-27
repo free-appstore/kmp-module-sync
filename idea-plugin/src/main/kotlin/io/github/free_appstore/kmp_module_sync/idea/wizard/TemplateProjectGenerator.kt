@@ -25,7 +25,12 @@ internal data class ProjectGenerationConfig(
     val serverFramework: String,
     val createGitRepository: Boolean,
     val templateSource: TemplateSource = TemplateSource.GITHUB,
-    val useDevBranch: Boolean = false
+    val useDevBranch: Boolean = false,
+    val dependencySource: DependencySource = DependencySource.DEFAULT,
+    val agpVersion: String = "9.1.1",
+    val androidMinSdk: String = "26",
+    val androidCompileSdk: String = "37",
+    val androidCompileSdkMinor: String = "0"
 )
 
 /**
@@ -97,10 +102,16 @@ internal object TemplateProjectGenerator {
         } catch (e: IOException) {
             throw IOException("无法启动 git：${e.message ?: "请确认已安装 Git"}", e)
         }
-        val finished = process.waitFor(2, TimeUnit.MINUTES)
+        val finished = process.waitFor(TEMPLATE_CLONE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         if (!finished) {
+            process.descendants().forEach { it.destroyForcibly() }
             process.destroyForcibly()
-            throw IOException("下载模板超时，请检查网络连接后重试")
+            try {
+                process.waitFor(PROCESS_DESTROY_WAIT_SECONDS, TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+            throw IOException(TEMPLATE_DOWNLOAD_TIMEOUT_MESSAGE)
         }
         val output = if (Files.isRegularFile(outputFile)) {
             String(Files.readAllBytes(outputFile), StandardCharsets.UTF_8).trim()
@@ -134,7 +145,7 @@ internal object TemplateProjectGenerator {
                 result = removeLine(result) { it.trim() == "include(\":kmp-app:webApp\")" }
             }
             result = updateServerIncludes(result, config, hasModularServer)
-            result
+            applyDependencySource(result, config.dependencySource)
         }
 
         editFile(root.resolve("core/build.gradle.kts")) { content ->
@@ -500,6 +511,26 @@ internal object TemplateProjectGenerator {
         return source.removeRange(start, end)
     }
 
+    private fun applyDependencySource(content: String, source: DependencySource): String {
+        var result = content
+        if (source == DependencySource.DEFAULT || source == DependencySource.TENCENT) {
+            result = removeLine(result) {
+                it.contains(ALIYUN_MAVEN_HOST) || isMirrorComment(it, ALIYUN_COMMENT_LABEL)
+            }
+        }
+        if (source == DependencySource.DEFAULT || source == DependencySource.ALIYUN) {
+            result = removeLine(result) {
+                it.contains(TENCENT_MAVEN_HOST) || isMirrorComment(it, TENCENT_COMMENT_LABEL)
+            }
+        }
+        return result
+    }
+
+    private fun isMirrorComment(line: String, label: String): Boolean {
+        val trimmed = line.trim()
+        return trimmed.startsWith("//") && trimmed.contains(label)
+    }
+
     private fun updateServerIncludes(
         content: String,
         config: ProjectGenerationConfig,
@@ -554,7 +585,11 @@ internal object TemplateProjectGenerator {
         val replacements = mapOf(
             "{{PROJECT_NAME}}" to config.projectName,
             "{{PROJECT_ID}}" to config.packageName,
-            "{{PROJECT_ID_PATH}}" to packagePath
+            "{{PROJECT_ID_PATH}}" to packagePath,
+            "{{AGP_VERSION}}" to config.agpVersion,
+            "{{ANDROID_MIN_SDK}}" to config.androidMinSdk,
+            "{{ANDROID_COMPILE_SDK}}" to config.androidCompileSdk,
+            "{{ANDROID_COMPILE_SDK_MINOR}}" to config.androidCompileSdkMinor
         )
         Files.createDirectories(targetRoot)
         val entries = Files.walk(templateRoot).use { it.toList() }
@@ -608,6 +643,10 @@ internal object TemplateProjectGenerator {
             .replace("{{PROJECT_NAME}}", config.projectName)
             .replace("{{PROJECT_ID}}", config.packageName)
             .replace("{{PROJECT_ID_PATH}}", packagePath)
+            .replace("{{AGP_VERSION}}", config.agpVersion)
+            .replace("{{ANDROID_MIN_SDK}}", config.androidMinSdk)
+            .replace("{{ANDROID_COMPILE_SDK}}", config.androidCompileSdk)
+            .replace("{{ANDROID_COMPILE_SDK_MINOR}}", config.androidCompileSdkMinor)
         if (replaced.contains('/')) {
             return replaced.split('/').filter { it.isNotEmpty() }
         }
@@ -622,6 +661,13 @@ internal object TemplateProjectGenerator {
         return result
     }
 
+    private const val TEMPLATE_CLONE_TIMEOUT_SECONDS = 10L
+    private const val PROCESS_DESTROY_WAIT_SECONDS = 2L
+    private const val TEMPLATE_DOWNLOAD_TIMEOUT_MESSAGE = "模版下载失败，请切换模版来源后再尝试"
+    private const val ALIYUN_MAVEN_HOST = "maven.aliyun.com"
+    private const val TENCENT_MAVEN_HOST = "mirrors.cloud.tencent.com"
+    private const val ALIYUN_COMMENT_LABEL = "阿里云"
+    private const val TENCENT_COMMENT_LABEL = "腾讯云"
     private const val SERVER_FRAMEWORK_SPRING_BOOT = "Spring Boot"
     private const val SERVER_KTOR_MODULE = "server/ktor-app"
     private const val SERVER_SPRING_BOOT_MODULE = "server/spring-boot-app"

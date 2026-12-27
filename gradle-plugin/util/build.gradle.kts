@@ -1,5 +1,4 @@
 plugins {
-    `java-gradle-plugin`
     `kotlin-dsl`
     alias(libs.plugins.maven.publish)
 }
@@ -12,10 +11,6 @@ version = kmpModuleSyncVersion
 
 kotlin {
     jvmToolchain(21)
-}
-
-gradlePlugin {
-
 }
 
 dependencies {

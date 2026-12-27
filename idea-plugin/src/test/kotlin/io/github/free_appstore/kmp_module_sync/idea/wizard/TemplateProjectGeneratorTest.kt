@@ -290,6 +290,66 @@ class TemplateProjectGeneratorTest {
     }
 
     @Test
+    fun `replaces selected agp version placeholder`() {
+        val root = Files.createTempDirectory("kmp-gen-agp-")
+        val template = root.resolve("template")
+        val target = root.resolve("out")
+        createTemplate(template)
+        val config = baseConfig(
+            projectName = "agp-app",
+            packageName = "com.agp.app",
+            includeAndroid = true,
+            includeIos = false,
+            includeDesktop = false,
+            includeWeb = false,
+            includeServer = false,
+            includeTests = false,
+            createGitRepository = false,
+            agpVersion = "9.4.1"
+        )
+
+        TemplateProjectGenerator.generateFromTemplate(template, target, config)
+
+        val catalog = read(target.resolve("gradle/libs.versions.toml"))
+        assertTrue(catalog.contains("agp = \"9.4.1\""))
+        assertFalse(catalog.contains("{{AGP_VERSION}}"))
+        assertNoPlaceholderLeft(target)
+        deleteRecursively(root)
+    }
+
+    @Test
+    fun `replaces selected android sdk placeholders`() {
+        val root = Files.createTempDirectory("kmp-gen-android-sdk-")
+        val template = root.resolve("template")
+        val target = root.resolve("out")
+        createTemplate(template)
+        val config = baseConfig(
+            projectName = "sdk-app",
+            packageName = "com.sdk.app",
+            includeAndroid = true,
+            includeIos = false,
+            includeDesktop = false,
+            includeWeb = false,
+            includeServer = false,
+            includeTests = false,
+            createGitRepository = false,
+            androidMinSdk = "30",
+            androidCompileSdk = "36",
+            androidCompileSdkMinor = "1"
+        )
+
+        TemplateProjectGenerator.generateFromTemplate(template, target, config)
+
+        val catalog = read(target.resolve("gradle/libs.versions.toml"))
+        assertTrue(catalog.contains("android-minSdk = \"30\""))
+        assertTrue(catalog.contains("android-compileSdk = \"36\""))
+        assertTrue(catalog.contains("android-compileSdkMinor = \"1\""))
+        assertFalse(catalog.contains("{{ANDROID_"))
+        assertNoPlaceholderLeft(target)
+        deleteRecursively(root)
+    }
+
+    @Test
     fun `web enabled keeps all web targets and removed platforms clean up build files`() {
         val root = Files.createTempDirectory("kmp-gen-test-")
         val template = root.resolve("template")
@@ -777,6 +837,66 @@ class TemplateProjectGeneratorTest {
         assertEquals("idea-generator-dev", TemplateSource.GIT_CODE.devBranch)
         assertEquals("idea-generator", TemplateSource.GITHUB.branchFor(false))
         assertEquals("idea-generator-dev", TemplateSource.GITHUB.branchFor(true))
+        assertEquals(
+            listOf("Github", "GitCode", "Github 测试版", "GitCode 测试版"),
+            TemplateOption.entries.map { it.displayName }
+        )
+        assertEquals(TemplateSource.GITHUB, TemplateOption.GITHUB_TEST.source)
+        assertTrue(TemplateOption.GITHUB_TEST.useDevBranch)
+        assertEquals(TemplateSource.GIT_CODE, TemplateOption.GIT_CODE_TEST.source)
+        assertTrue(TemplateOption.GIT_CODE_TEST.useDevBranch)
+        assertEquals(TemplateOption.GITHUB, TemplateOption.fromDisplayName("Unknown"))
+        deleteRecursively(root)
+    }
+
+    @Test
+    fun `removes maven mirror repositories according to dependency source`() {
+        val root = Files.createTempDirectory("kmp-gen-dependency-source-")
+        val targets = mapOf(
+            DependencySource.DEFAULT to root.resolve("default-out"),
+            DependencySource.ALIYUN to root.resolve("aliyun-out"),
+            DependencySource.TENCENT to root.resolve("tencent-out")
+        )
+        targets.forEach { (source, target) ->
+            val template = root.resolve("template-${source.name}")
+            createTemplate(template)
+            val config = baseConfig(
+                projectName = "mirror-app",
+                packageName = "com.mirror.app",
+                includeAndroid = true,
+                includeIos = true,
+                includeDesktop = false,
+                includeWeb = false,
+                includeServer = false,
+                includeTests = false,
+                createGitRepository = false,
+                dependencySource = source
+            )
+            TemplateProjectGenerator.generateFromTemplate(template, target, config)
+        }
+        val aliyunHost = "maven.aliyun.com"
+        val tencentHost = "mirrors.cloud.tencent.com"
+
+        val aliyunComment = "// 阿里云"
+        val tencentComment = "// 腾讯云"
+
+        val defaultSettings = read(targets.getValue(DependencySource.DEFAULT).resolve("settings.gradle.kts"))
+        assertFalse(defaultSettings.contains(aliyunHost))
+        assertFalse(defaultSettings.contains(tencentHost))
+        assertFalse(defaultSettings.contains(aliyunComment))
+        assertFalse(defaultSettings.contains(tencentComment))
+
+        val aliyunSettings = read(targets.getValue(DependencySource.ALIYUN).resolve("settings.gradle.kts"))
+        assertTrue(aliyunSettings.contains(aliyunHost))
+        assertFalse(aliyunSettings.contains(tencentHost))
+        assertTrue(aliyunSettings.contains(aliyunComment))
+        assertFalse(aliyunSettings.contains(tencentComment))
+
+        val tencentSettings = read(targets.getValue(DependencySource.TENCENT).resolve("settings.gradle.kts"))
+        assertFalse(tencentSettings.contains(aliyunHost))
+        assertTrue(tencentSettings.contains(tencentHost))
+        assertFalse(tencentSettings.contains(aliyunComment))
+        assertTrue(tencentSettings.contains(tencentComment))
         deleteRecursively(root)
     }
 
@@ -818,7 +938,12 @@ class TemplateProjectGeneratorTest {
         includeServer: Boolean,
         includeTests: Boolean,
         createGitRepository: Boolean,
-        serverFramework: String = "Ktor"
+        dependencySource: DependencySource = DependencySource.DEFAULT,
+        serverFramework: String = "Ktor",
+        agpVersion: String = "9.1.1",
+        androidMinSdk: String = "26",
+        androidCompileSdk: String = "37",
+        androidCompileSdkMinor: String = "0"
     ) = ProjectGenerationConfig(
         projectName = projectName,
         packageName = packageName,
@@ -830,7 +955,12 @@ class TemplateProjectGeneratorTest {
         includeServer = includeServer,
         includeTests = includeTests,
         serverFramework = serverFramework,
-        createGitRepository = createGitRepository
+        createGitRepository = createGitRepository,
+        dependencySource = dependencySource,
+        agpVersion = agpVersion,
+        androidMinSdk = androidMinSdk,
+        androidCompileSdk = androidCompileSdk,
+        androidCompileSdkMinor = androidCompileSdkMinor
     )
 
     private fun createTemplate(root: Path) {
@@ -849,6 +979,24 @@ class TemplateProjectGeneratorTest {
             |include(":core")
             |include(":server:ktor-app")
             |include(":server:spring-boot-app")
+            |
+            |pluginManagement {
+            |    repositories {
+            |        // 阿里云
+            |        maven("https://maven.aliyun.com/repository/gradle-plugin")
+            |        // 腾讯云
+            |        maven("https://mirrors.cloud.tencent.com/nexus/repository/gradle-plugin")
+            |    }
+            |}
+            |
+            |dependencyResolutionManagement {
+            |    repositories {
+            |        // 阿里云
+            |        maven("https://maven.aliyun.com/repository/public")
+            |        // 腾讯云
+            |        maven("https://mirrors.cloud.tencent.com/nexus/repository/maven-public")
+            |    }
+            |}
             |""".trimMargin()
         )
         write(
@@ -856,7 +1004,10 @@ class TemplateProjectGeneratorTest {
             "gradle/libs.versions.toml",
             """
             |[versions]
-            |agp = "9.1.1"
+            |agp = "{{AGP_VERSION}}"
+            |android-compileSdk = "{{ANDROID_COMPILE_SDK}}"
+            |android-compileSdkMinor = "{{ANDROID_COMPILE_SDK_MINOR}}"
+            |android-minSdk = "{{ANDROID_MIN_SDK}}"
             |androidx-activity = "1.13.0"
             |androidx-testRunner = "1.7.0"
             |composeMultiplatform = "1.12.0"
@@ -1025,10 +1176,11 @@ class TemplateProjectGeneratorTest {
             |    android {
             |        namespace = "{{PROJECT_ID}}.app.shared"
             |        compileSdk {
-            |            version = release(37) {
-            |                minorApiLevel = 1
+            |            version = release(libs.versions.android.compileSdk.get().toInt()) {
+            |                minorApiLevel = libs.versions.android.compileSdkMinor.get().toInt()
             |            }
             |        }
+            |        minSdk = libs.versions.android.minSdk.get().toInt()
             |        withHostTest {
             |            isIncludeAndroidResources = true
             |        }

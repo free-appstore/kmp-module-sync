@@ -23,4 +23,5 @@ dependencyResolutionManagement {
 }
 
 include(":shared-bridge")
-include(":multi-test-bridge")
+include(":core-bridge")
+include(":base-bridge")

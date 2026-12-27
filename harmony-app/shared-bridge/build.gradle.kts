@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType
+import java.util.*
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -31,6 +32,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(projects.coreBridge)
             implementation(libs.bundles.shared.bridge.common)
         }
         commonTest.dependencies {
@@ -51,5 +53,8 @@ compose.resources {
 }
 
 moduleSyncOhosTarget {
+    locale = Locale.CHINESE
     sourceProjectPath = "../../kmp-app/shared"
+    harmonyAppProjectPath = "../harmonyApp"
+    packageName = "io.github.free_appstore.kmp_module_sync.shared"
 }

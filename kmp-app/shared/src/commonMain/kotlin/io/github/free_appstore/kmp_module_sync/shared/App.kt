@@ -142,7 +142,9 @@ private fun closeDetail(
 @Composable
 fun App() {
     CustomTheme {
-        GalleryScreen()
+        SplashHost {
+            GalleryScreen()
+        }
     }
 }
 

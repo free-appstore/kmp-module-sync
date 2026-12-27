@@ -1,5 +1,6 @@
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.*
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -61,6 +62,7 @@ kotlin {
             implementation(libs.bundles.shared.ios)
         }
         commonMain.dependencies {
+            implementation(projects.kmpApp.core)
             implementation(libs.bundles.shared.common)
         }
         commonTest.dependencies {
@@ -84,5 +86,6 @@ compose.resources {
 }
 
 moduleSyncSource {
+    locale = Locale.CHINESE
     targetProjectPath = "../../harmony-app/shared-bridge"
 }

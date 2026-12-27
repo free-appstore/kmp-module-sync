@@ -1,17 +1,16 @@
 package io.github.free_appstore.kmp_module_sync.source.gradle.plugin
 
-import io.github.free_appstore.kmp_module_sync.util.gradle.plugin.resolvePath
+import io.github.free_appstore.kmp_module_sync.util.gradle.plugin.message
 import org.gradle.api.Project
 import java.io.File
 
-internal fun Project.getAndCheckTargetProjectPath(targetProjectPath: String?): File? {
+internal fun Project.getAndCheckTargetProjectPath(targetProjectPath: String?): File {
     if (targetProjectPath.isNullOrBlank()) {
-        this.logger.error(TARGET_PROJECT_PATH_EMPTY.get())
-        return null
+        throw SourceGradleException(TARGET_PROJECT_PATH_EMPTY.message())
     }
-    val targetProjectDir = this.resolvePath(targetProjectPath)
+    val targetProjectDir = file(targetProjectPath)
     if (!targetProjectDir.exists()) {
-        this.logger.error(TARGET_PROJECT_PATH_NOT_EXISTS.get(targetProjectDir.path))
+        throw SourceGradleException(TARGET_PROJECT_PATH_NOT_EXISTS.message(targetProjectDir.path))
     }
     return targetProjectDir
 }
