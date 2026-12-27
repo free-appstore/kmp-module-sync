@@ -26,7 +26,7 @@ import org.jetbrains.compose.resources.painterResource
 import kotlin.time.Duration.Companion.milliseconds
 
 /** 启动页停留时长（毫秒）。 */
-private const val SPLASH_HOLD_MILLIS = 3_000L
+private const val SPLASH_HOLD_MILLIS = 2_000L
 
 /** 启动图标向上滑出屏幕的动画时长（毫秒）。 */
 private const val SPLASH_ICON_EXIT_MILLIS = 600
