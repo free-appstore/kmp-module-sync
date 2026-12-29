@@ -1,6 +1,5 @@
 package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
-import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -20,6 +19,6 @@ internal object SourceLocationNavigator {
             maxOf(location.line - 1, 0),
             0
         )
-        FileEditorManager.getInstance(project).openTextEditor(descriptor, true)
+        descriptor.navigate(true)
     }
 }

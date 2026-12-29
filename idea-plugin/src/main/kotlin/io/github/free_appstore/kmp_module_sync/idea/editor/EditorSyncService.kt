@@ -1,11 +1,11 @@
 package io.github.free_appstore.kmp_module_sync.idea.editor
 
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionToolbar
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
-import com.intellij.openapi.editor.impl.EditorMarkupModelImpl
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFileManager
@@ -14,11 +14,14 @@ import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
+import com.intellij.ui.components.JBScrollPane
 import com.intellij.util.Alarm
 import io.github.free_appstore.kmp_module_sync.idea.module.*
 import io.github.free_appstore.kmp_module_sync.idea.toolwindow.ModuleSyncStatus
 import io.github.free_appstore.kmp_module_sync.idea.toolwindow.ModuleSyncStatusEvaluator
 import io.github.free_appstore.kmp_module_sync.idea.toolwindow.ModuleSyncStatusWatcher
+import java.awt.Component
+import java.awt.Container
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 
@@ -195,13 +198,36 @@ internal class EditorSyncService(private val project: Project) : Disposable {
         )
     }
 
-    @Suppress("UnstableApiUsage")
     private fun refreshEditorToolbars() {
         EditorFactory.getInstance().allEditors.forEach { editor ->
             if (editor.project == project) {
-                (editor.markupModel as? EditorMarkupModelImpl)?.forcingUpdateStatusToolbar()
+                findEditorStatusToolbar(editor.component)?.updateActionsAsync()
             }
         }
+    }
+
+    private fun findEditorStatusToolbar(editorComponent: Component): ActionToolbar? {
+        var current: Component? = editorComponent
+        while (current != null) {
+            if (current is JBScrollPane) {
+                current.statusComponent?.let { statusComponent ->
+                    findActionToolbar(statusComponent)?.let { return it }
+                }
+            }
+            current = current.parent
+        }
+        return null
+    }
+
+    private fun findActionToolbar(component: Component): ActionToolbar? {
+        if (component is ActionToolbar) return component
+        ActionToolbar.findToolbarBy(component)?.let { return it }
+        if (component is Container) {
+            for (child in component.components) {
+                findActionToolbar(child)?.let { return it }
+            }
+        }
+        return null
     }
 
     override fun dispose() {

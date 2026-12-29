@@ -7,12 +7,14 @@ import com.intellij.ide.wizard.RootNewProjectWizardStep
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.progress.ProgressIndicator
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.project.ProjectManager
 import com.intellij.openapi.ui.TextFieldWithBrowseButton
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBTextField
@@ -90,6 +92,7 @@ internal class KotlinMultiplatformOhosProjectWizardStep(
         var locationComponent: TextFieldWithBrowseButton? = null
         var projectIdComponent: JBTextField? = null
         var gitCheckBox: JBCheckBox? = null
+        var installGitLink: JComponent? = null
         var androidCheckBox: JBCheckBox? = null
         var iosCheckBox: JBCheckBox? = null
         var desktopCheckBox: JBCheckBox? = null
@@ -106,6 +109,19 @@ internal class KotlinMultiplatformOhosProjectWizardStep(
             val comment = previewComment ?: return
             val path = ProjectPathDisplay.format(location, name)
             comment.text = "项目将在以下位置创建：<br>${escapeHtml(path)}"
+        }
+
+        fun refreshInstallGitLink() {
+            val project = wizardContext.project ?: ProjectManager.getInstance().defaultProject
+            ApplicationManager.getApplication().executeOnPooledThread {
+                val gitInstalled = runCatching {
+                    GitInstallationSupport.isLocalGitInstalled(project)
+                }.getOrDefault(false)
+                ApplicationManager.getApplication().invokeLater(
+                    { installGitLink?.isVisible = !gitInstalled },
+                    ModalityState.any()
+                )
+            }
         }
 
         builder.customizeSpacingConfiguration(WizardSpacingConfiguration()) {
@@ -140,11 +156,13 @@ internal class KotlinMultiplatformOhosProjectWizardStep(
             }.layout(RowLayout.LABEL_ALIGNED)
             row {
                 label("位置").align(AlignX.RIGHT).gap(RightGap.COLUMNS)
-                @Suppress("UnstableApiUsage")
-                val locationCell = textFieldWithBrowseButton(
-                    FileChooserDescriptorFactory.createSingleFolderDescriptor(),
-                    null
-                ) { it.path }
+                val locationField = TextFieldWithBrowseButton().apply {
+                    addBrowseFolderListener(
+                        null,
+                        FileChooserDescriptorFactory.createSingleFolderDescriptor()
+                    )
+                }
+                val locationCell = cell(locationField)
                     .applyToComponent {
                         text = defaultProjectLocation()
                         locationComponent = this
@@ -152,7 +170,6 @@ internal class KotlinMultiplatformOhosProjectWizardStep(
                     }
                     .align(AlignX.FILL)
                     .comment("")
-                val locationField = locationCell.component
                 locationField.addDocumentListener(object : DocumentListener {
                     override fun insertUpdate(e: DocumentEvent) = onLocationChanged()
 
@@ -176,6 +193,14 @@ internal class KotlinMultiplatformOhosProjectWizardStep(
                 gitCheckBox = checkBox("创建 Git 仓库")
                     .selected(settings.defaultCreateGitRepository)
                     .bindSelected(gitEnabled)
+                    .component
+                installGitLink = link("安装 Git") {
+                    val project = wizardContext.project ?: ProjectManager.getInstance().defaultProject
+                    GitInstallationSupport.installGit(project) {
+                        refreshInstallGitLink()
+                    }
+                }
+                    .applyToComponent { isVisible = false }
                     .component
             }
             row {
@@ -315,6 +340,7 @@ internal class KotlinMultiplatformOhosProjectWizardStep(
         ApplicationManager.getApplication().invokeLater {
             requestNameValidation?.invoke()
         }
+        refreshInstallGitLink()
     }
 
     override fun setupProject(project: Project) {

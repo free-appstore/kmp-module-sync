@@ -8,7 +8,6 @@ import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.SimpleToolWindowPanel
 import com.intellij.openapi.util.Disposer
@@ -19,7 +18,6 @@ import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.openapi.wm.ToolWindow
-import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.ui.ScrollPaneFactory
 import com.intellij.ui.content.ContentFactory
 import com.intellij.ui.treeStructure.Tree
@@ -48,12 +46,12 @@ import javax.swing.tree.TreePath
  * 以树形结构展示 source 与 ohos-target 两两配对的模块及其按 group 聚合的
  * commonMain / commonTest / nativeMain / nativeTest 依赖版本对比，右键配对模块可执行同步与发布操作。
  */
-internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
+internal class SyncToolWindowContent {
 
     /**
      * 创建工具窗口内容。
      */
-    override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
+    fun createContent(project: Project, toolWindow: ToolWindow) {
         val disposable = Disposer.newDisposable("KmpModuleSyncToolWindowContent")
         val contentComponent = createContentComponent(project, disposable)
         val content = ContentFactory.getInstance().createContent(contentComponent, "", false)

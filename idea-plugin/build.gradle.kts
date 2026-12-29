@@ -19,10 +19,12 @@ dependencies {
     intellijPlatform {
         intellijIdea("2026.2.7")
         bundledPlugin("com.intellij.gradle")
+        bundledPlugin("Git4Idea")
         testFramework(TestFrameworkType.Platform)
     }
-    testImplementation("org.junit.jupiter:junit-jupiter:5.14.5")
-    testImplementation("org.junit.vintage:junit-vintage-engine:5.14.5")
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.junit.vintage.engine)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 tasks.test {

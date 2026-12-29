@@ -37,18 +37,18 @@ iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
 
 独立的 OHOS 工程（被根工程 `includeBuild` 引入）。
 
-| 模块         | 作用                                                                                                                                                                                                                                                                                                               |
-|--------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `harmonyApp` | 原生 HarmonyOS 工程（ArkTS / hvigor），`entry` 通过 N-API 加载 `libkn.so` 渲染 Compose UI。                                                                                                                                                                                                                        |
-| `shared`     | 仅产出 OHOS 制品的 Kotlin 桥接模块，声明 `ohosArm64`/`ohosX64` 目标并生成 `libkn.so`、`libkn_api.h` 与 Compose 资源。自身不提供 `commonMain` 实现，应用 `ohos-target` 插件复用来源工程的 ohos 源码；提供 `publishDebugBinariesToHarmonyApp` / `publishReleaseBinariesToHarmonyApp` 任务把制品复制到 `harmonyApp`。 |
+| 模块            | 作用                                                                                                                                                                                                                                                                                                               |
+|-----------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `harmonyApp`    | 原生 HarmonyOS 工程（ArkTS / hvigor），`entry` 通过 N-API 加载 `libkn.so` 渲染 Compose UI。                                                                                                                                                                                                                        |
+| `shared-bridge` | 仅产出 OHOS 制品的 Kotlin 桥接模块，声明 `ohosArm64`/`ohosX64` 目标并生成 `libkn.so`、`libkn_api.h` 与 Compose 资源。自身不提供 `commonMain` 实现，应用 `ohos-target` 插件复用来源工程的 ohos 源码；提供 `publishDebugBinariesToHarmonyApp` / `publishReleaseBinariesToHarmonyApp` 任务把制品复制到 `harmonyApp`。 |
 
 ### `gradle-plugin`（被根工程 `includeBuild` 引入）。
 
-| 模块                        | 插件 ID                                               | 作用                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-|-----------------------------|-------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `source-gradle-plugin`      | `io.github.free-appstore.kmp-module-sync.source`      | 用于源码侧（`kmp-app/shared`）。配置 `moduleSyncSource { targetProjectPath }`，注册 `syncCommonMainToTarget` 任务，把 `src/commonMain` 与 `src/commonTest` 同步到目标工程的构建目录。                                                                                                                                                                                                                                                |
-| `ohos-target-gradle-plugin` | `io.github.free-appstore.kmp-module-sync.ohos-target` | 用于 OHOS 目标侧（harmony-app/shared），配置 moduleSyncOhosTarget { sourceProjectPath }。ohos-target 插件将 harmony-app/shared 定位为 CPF 的 OHOS Kotlin 胶水层：该模块不提供 ohosMain、commonMain 等源码内容，只保留 build.gradle.kts 与生成的 build 目录；ohosMain 等源集及 cinterop 全部从 sourceProjectPath 指向的项目（kmp-app/shared）读取，同时把同步生成的 commonMain / commonTest 源码、资源和 Compose 资源挂载到目标工程。 |
-| `util-gradle-plugin`        | —                                                     | 公共工具：`resolvePath` 路径解析、`LocalizedMessage` 中英文消息本地化。                                                                                                                                                                                                                                                                                                                                                              |
+| 模块                        | 插件 ID                                               | 作用                                                                                                                                                                          |
+|-----------------------------|-------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `source-gradle-plugin`      | `io.github.free-appstore.kmp-module-sync.source`      | 用于源码侧（`kmp-app/shared`）。配置 `moduleSyncSource { targetProjectPath }`                                                                                                 |
+| `ohos-target-gradle-plugin` | `io.github.free-appstore.kmp-module-sync.ohos-target` | 用于 OHOS 目标侧（harmony-app/shared-bridge），配置 moduleSyncOhosTarget { sourceProjectPath }。ohos-target 插件将 harmony-app/shared-bridge 定位为 CPF 的 OHOS Kotlin 桥接层 |
+| `util-gradle-plugin`        | —                                                     | 公共工具：`resolvePath` 路径解析、`LocalizedMessage` 中英文消息本地化。                                                                                                       |
 
 ## 配置项目
 
@@ -72,7 +72,7 @@ iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
    等目标，并在 build.gradle.kts 中仅保留 ohos 目标，并删除下方 `tasks.register<Copy>("publish...` 区域的代码，此任务已被集成到
    ohos-target Gradle 插件中去了
 5. 在 kmp 源代码模块中添加 `io.github.free-appstore.kmp-module-sync.source` Gradle 插件，在 ohos 胶水模块中添加
-   `io.github.free_appstore.kmp_module_sync.ohos_target` Gradle 插件
+   `io.github.free-appstore.kmp-module-sync.ohos-target` Gradle 插件
 6. kmp 官方模块的具体配置请参考 [build.gradle.kts](kmp-app/shared/build.gradle.kts)
 7. ohos 胶水模块的具体配置请参考 [build.gradle.kts](harmony-app/shared-bridge/build.gradle.kts)
 8. 建议将以下文件或目录添加至 .gitignore，不需要上传 git
@@ -87,24 +87,24 @@ iOS / Web (JS & WasmJS) / HarmonyOS 共享同一份业务与 UI 代码。
 其他平台请使用官方教程
 
 ```bash
-# 1. 同步来自 kmp-app/shared 的 commonMain 和 commonTest 至 harmony-app/shared 工程中去
+# 1. 同步来自 kmp-app/shared 的 commonMain, commonTest, nativeMain, nativeTest 至 harmony-app/shared 工程中去
 
-# 1.1 commonMain 和 commonTest
-./gradlew :kmp-app:shared:syncCommonToTarget
+# 1.1 commonMain, commonTest, nativeMain, nativeTest
+./gradlew :kmp-app:shared:syncSourceSetsToTarget
 
-# 1.2 只有 commonMain
-./gradlew :kmp-app:shared:syncCommonMainToTarget
+# 1.2 commonMain, nativeMain
+./gradlew :kmp-app:shared:syncMainSourceSetsToTarget
 
-# 1.3 只有 commonTest
-./gradlew :kmp-app:shared:syncCommonTestToTarget
+# 1.3 commonTest, nativeTest
+./gradlew :kmp-app:shared:syncTestSourceSetsToTarget
 
 # 2. 编译 OHOS 桥接制品并发布到原生工程
 
 # 2.1 DEBUG
-./gradlew :harmony-app:shared:publishDebugBinariesToHarmonyApp
+./gradlew :harmony-app:shared-bridge:publishDebugBinariesToHarmonyApp
 
 # 2.2 RELEASE
-./gradlew :harmony-app:shared:publishReleaseBinariesToHarmonyApp
+./gradlew :harmony-app:shared-bridge:publishReleaseBinariesToHarmonyApp
 
 # 3. 用鸿蒙开发工具打开 harmony-app/harmonyApp 构建运行
 # 3.1 如果你未使用 ohosX64, 请在 鸿蒙项目/entry/build-profile.json5 里的 buildOptions.externalNativeOptions.abiFilters 中移除 x86_64

@@ -1,7 +1,6 @@
 package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
 import com.intellij.execution.executors.DefaultRunExecutor
-import com.intellij.ide.actions.SynchronizeCurrentFileAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
@@ -380,7 +379,7 @@ internal object SyncTaskRunner {
             val projectRoot = LocalFileSystem.getInstance().findFileByPath(basePath)
                 ?: LocalFileSystem.getInstance().refreshAndFindFileByPath(basePath)
                 ?: return
-            SynchronizeCurrentFileAction.synchronizeFiles(listOf(projectRoot), project, true)
+            LocalFileSystem.getInstance().refreshFiles(listOf(projectRoot), true, true, null)
         } catch (exception: Exception) {
             LOG.warn("Failed to reload project files from disk after Gradle task", exception)
         }

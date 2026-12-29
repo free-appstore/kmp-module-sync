@@ -18,6 +18,7 @@ import java.awt.RenderingHints
 import java.util.IdentityHashMap
 import javax.swing.Icon
 import javax.swing.JTree
+import javax.swing.plaf.basic.BasicTreeUI
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.TreePath
 
@@ -421,8 +422,13 @@ internal class ModuleTreeCellRenderer : ColoredTreeCellRenderer() {
     }
 
     private fun rowOffset(tree: JTree, row: Int, node: DefaultMutableTreeNode): Int {
-        val rowX = TreeUtil.getNodeRowX(tree, row)
-        return if (rowX >= 0) rowX else node.level * JBUI.scale(20)
+        val path = tree.getPathForRow(row)
+        val treeUI = tree.ui as? BasicTreeUI
+        if (path != null && treeUI != null) {
+            val depth = TreeUtil.getNodeDepth(tree, path) + TreeUtil.getDepthOffset(tree)
+            return (treeUI.leftChildIndent + treeUI.rightChildIndent) * depth
+        }
+        return node.level * JBUI.scale(20)
     }
 
     private data class VersionRowInfo(
