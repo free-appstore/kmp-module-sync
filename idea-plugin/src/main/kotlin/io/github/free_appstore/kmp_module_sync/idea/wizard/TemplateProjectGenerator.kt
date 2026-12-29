@@ -8,8 +8,7 @@ import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.Comparator
-import java.util.Date
+import java.util.*
 import java.util.concurrent.TimeUnit
 
 internal data class ProjectGenerationConfig(
@@ -121,7 +120,7 @@ internal object TemplateProjectGenerator {
         if (process.exitValue() != 0) {
             throw IOException(
                 "从 ${source.displayName} 下载模板失败：" +
-                    output.ifEmpty { "git 退出码 ${process.exitValue()}" }
+                        output.ifEmpty { "git 退出码 ${process.exitValue()}" }
             )
         }
         deleteRecursively(templateRoot.resolve(".git"))
@@ -129,7 +128,7 @@ internal object TemplateProjectGenerator {
 
     private fun applyPlatformSelections(root: Path, config: ProjectGenerationConfig) {
         val hasModularServer = Files.isDirectory(root.resolve(SERVER_KTOR_MODULE)) ||
-            Files.isDirectory(root.resolve(SERVER_SPRING_BOOT_MODULE))
+                Files.isDirectory(root.resolve(SERVER_SPRING_BOOT_MODULE))
         editFile(root.resolve("settings.gradle.kts")) { content ->
             var result = content
             if (!config.includeHarmonyOS) {
@@ -661,8 +660,8 @@ internal object TemplateProjectGenerator {
         return result
     }
 
-    private const val TEMPLATE_CLONE_TIMEOUT_SECONDS = 10L
-    private const val PROCESS_DESTROY_WAIT_SECONDS = 2L
+    private const val TEMPLATE_CLONE_TIMEOUT_SECONDS = 15L
+    private const val PROCESS_DESTROY_WAIT_SECONDS = 5L
     private const val TEMPLATE_DOWNLOAD_TIMEOUT_MESSAGE = "模版下载失败，请切换模版来源后再尝试"
     private const val ALIYUN_MAVEN_HOST = "maven.aliyun.com"
     private const val TENCENT_MAVEN_HOST = "mirrors.cloud.tencent.com"

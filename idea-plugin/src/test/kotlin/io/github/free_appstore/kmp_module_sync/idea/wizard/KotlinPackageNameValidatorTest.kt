@@ -1,8 +1,8 @@
 package io.github.free_appstore.kmp_module_sync.idea.wizard
 
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
 
 class KotlinPackageNameValidatorTest {
 
@@ -17,7 +17,7 @@ class KotlinPackageNameValidatorTest {
             "_private.package1",
             "com.example.中文"
         ).forEach { value ->
-            assertNull("Expected valid: $value", KotlinPackageNameValidator.validate(value))
+            assertNull(KotlinPackageNameValidator.validate(value), "Expected valid: $value")
         }
     }
 
@@ -40,7 +40,7 @@ class KotlinPackageNameValidatorTest {
             "com.when",
             "com.example..demo"
         ).forEach { value ->
-            assertNotNull("Expected invalid: $value", KotlinPackageNameValidator.validate(value))
+            assertNotNull(KotlinPackageNameValidator.validate(value), "Expected invalid: $value")
         }
     }
 }

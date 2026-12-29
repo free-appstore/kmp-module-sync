@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "io.github.free-appstore.kmp-module-sync.idea"
-version = "1.0.0-alpha05"
+version = "1.0.0-alpha06"
 
 repositories {
     mavenCentral()
@@ -18,9 +18,19 @@ repositories {
 dependencies {
     intellijPlatform {
         intellijIdea("2026.2.7")
+        bundledPlugin("com.intellij.gradle")
         testFramework(TestFrameworkType.Platform)
     }
-    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.14.5")
+    testImplementation("org.junit.vintage:junit-vintage-engine:5.14.5")
+}
+
+tasks.test {
+    useJUnitPlatform()
+}
+
+tasks.named<JavaExec>("runIde") {
+    jvmArgs("-Dide.registry.refresh.enabled=false")
 }
 
 kotlin {

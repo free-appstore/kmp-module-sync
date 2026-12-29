@@ -6,6 +6,7 @@
         <![CDATA[KMP Module Sync IDEA plugin. Provides a sync tool window in the sidebar for KMP module syncing.]]></description>
 
     <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.gradle</depends>
 
     <extensions defaultExtensionNs="com.intellij">
         <applicationService
@@ -18,9 +19,13 @@
         <toolWindow
             id="KMP Module Sync"
             anchor="right"
-            icon="/icons/kmpModuleSync.svg"
+            icon="io.github.free_appstore.kmp_module_sync.idea.icons.PluginIcons.RefreshKotlin"
             factoryClass="io.github.free_appstore.kmp_module_sync.idea.toolwindow.SyncToolWindowFactory" />
         <notificationGroup id="KMP Module Sync" displayType="BALLOON" />
+        <projectService
+            serviceImplementation="io.github.free_appstore.kmp_module_sync.idea.editor.EditorSyncService" />
+        <iw.actionProvider
+            implementation="io.github.free_appstore.kmp_module_sync.idea.editor.EditorSyncActionProvider" />
         <moduleBuilder
             builderClass="io.github.free_appstore.kmp_module_sync.idea.wizard.KotlinMultiplatformOhosModuleBuilder" />
     </extensions>

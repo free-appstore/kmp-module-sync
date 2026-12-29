@@ -140,6 +140,7 @@ internal class KotlinMultiplatformOhosProjectWizardStep(
             }.layout(RowLayout.LABEL_ALIGNED)
             row {
                 label("位置").align(AlignX.RIGHT).gap(RightGap.COLUMNS)
+                @Suppress("UnstableApiUsage")
                 val locationCell = textFieldWithBrowseButton(
                     FileChooserDescriptorFactory.createSingleFolderDescriptor(),
                     null

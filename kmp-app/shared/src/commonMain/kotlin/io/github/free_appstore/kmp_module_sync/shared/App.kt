@@ -91,9 +91,9 @@ private fun createItem(index: Int) = DemoItem(
         "在光影之间感受世界的温度"
     )[index % 5],
     description = "这是第 ${index + 1} 个模拟数据。" +
-        "我们可以在这里展示更加丰富的内容介绍，" +
-        "包括故事背景、详细说明以及其他相关信息。" +
-        "通过精心设计的视觉效果，让整个卡片更加具有吸引力。",
+            "我们可以在这里展示更加丰富的内容介绍，" +
+            "包括故事背景、详细说明以及其他相关信息。" +
+            "通过精心设计的视觉效果，让整个卡片更加具有吸引力。",
     image = "https://cdn.devimg.cn/photo/1000/1500?scene=product&seed=${index + 1}"
 )
 
@@ -303,21 +303,28 @@ private fun GalleryScreen() {
             )
         }
 
-        FpsCounter(
+        Column(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(systemBarsPadding.plus(PaddingValues(CardSpacing * 2)))
-        )
+                .padding(systemBarsPadding.plus(PaddingValues(CardSpacing * 2))),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.End
+        ) {
+
+        }
+        FpsCounter()
+        Tag()
     }
 }
+
+@Composable
+expect fun Tag()
 
 /**
  * 实时计算并显示当前刷新率，每 250 毫秒更新一次。
  */
 @Composable
-private fun FpsCounter(
-    modifier: Modifier = Modifier
-) {
+private fun FpsCounter() {
     var fpsText by remember { mutableStateOf("0.0") }
 
     LaunchedEffect(Unit) {
@@ -344,7 +351,7 @@ private fun FpsCounter(
         text = "$fpsText FPS",
         color = Color.White,
         style = MaterialTheme.typography.labelMedium,
-        modifier = modifier
+        modifier = Modifier
             .background(
                 color = Color.Black.copy(alpha = 0.45f),
                 shape = RoundedCornerShape(8.dp)

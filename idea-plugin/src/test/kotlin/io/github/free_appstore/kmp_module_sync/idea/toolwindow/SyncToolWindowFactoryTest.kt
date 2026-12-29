@@ -1,8 +1,8 @@
 package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
 import com.intellij.openapi.project.DumbAware
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class SyncToolWindowFactoryTest {
 

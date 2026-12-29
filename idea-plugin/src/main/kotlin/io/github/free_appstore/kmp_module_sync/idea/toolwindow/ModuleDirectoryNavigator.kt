@@ -14,9 +14,13 @@ import java.nio.file.Path
 internal object ModuleDirectoryNavigator {
 
     fun open(project: Project, module: SyncModule) {
-        val directoryPath = Path.of(module.directoryPath)
+        open(project, module.directoryPath)
+    }
+
+    fun open(project: Project, directoryPath: String) {
+        val directory = Path.of(directoryPath)
         val virtualFile = LocalFileSystem.getInstance()
-            .refreshAndFindFileByPath(directoryPath.toString())
+            .refreshAndFindFileByPath(directory.toString())
             ?.takeIf { it.isDirectory }
             ?: return
         ToolWindowManager.getInstance(project)

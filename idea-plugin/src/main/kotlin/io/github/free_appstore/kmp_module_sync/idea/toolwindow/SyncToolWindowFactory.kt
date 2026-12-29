@@ -14,7 +14,10 @@ import com.intellij.openapi.ui.SimpleToolWindowPanel
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.events.VFileCreateEvent
+import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
+import com.intellij.openapi.vfs.newvfs.events.VFileMoveEvent
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.ui.ScrollPaneFactory
@@ -22,6 +25,7 @@ import com.intellij.ui.content.ContentFactory
 import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.Alarm
 import io.github.free_appstore.kmp_module_sync.idea.module.DependencyGroup
+import io.github.free_appstore.kmp_module_sync.idea.module.LocalModuleDependency
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModule
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModulePair
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModulePairing
@@ -41,8 +45,8 @@ import javax.swing.tree.TreePath
 /**
  * KMP Module Sync 工具窗口工厂。
  *
- * 以树形结构展示 source 与 ohos-target 两两配对的模块及其按 group 聚合的 commonMain
- * 依赖版本对比，右键配对模块可执行同步与发布操作。
+ * 以树形结构展示 source 与 ohos-target 两两配对的模块及其按 group 聚合的
+ * commonMain / commonTest / nativeMain / nativeTest 依赖版本对比，右键配对模块可执行同步与发布操作。
  */
 internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
 
@@ -71,8 +75,11 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
         })
         val settings = KmpModuleSyncSettings.getInstance()
         val watchedPaths = AtomicReference<List<Path>>(emptyList())
-        fun refreshTree(groupDependencies: Boolean = settings.groupDependencies) {
-            val modules = updateModulesTree(tree, project, groupDependencies)
+        fun refreshTree(
+            groupDependencies: Boolean = settings.groupDependencies,
+            hideEmptyGroups: Boolean = settings.hideEmptyGroups
+        ) {
+            val modules = updateModulesTree(tree, project, groupDependencies, hideEmptyGroups)
             watchedPaths.set(ModuleSyncStatusWatcher.collectWatchedPaths(modules))
         }
         tree.addMouseListener(
@@ -81,7 +88,8 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
             }
         )
         tree.addMouseListener(DependencyVersionDoubleClickHandler(tree, project))
-        val refreshAction = ModuleRefreshAction(project) {
+        tree.addMouseListener(LocalDependencyModuleDoubleClickHandler(tree, project))
+        val syncAllAction = ModuleSyncAllAction(project) {
             refreshTree()
         }
         val settingsAction = ModuleSettingsAction(
@@ -91,12 +99,17 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
             onGroupDependenciesChanged = { selected ->
                 settings.groupDependencies = selected
             },
+            isHideEmptyGroups = { settings.hideEmptyGroups },
+            onHideEmptyGroupsChanged = { selected ->
+                settings.hideEmptyGroups = selected
+            },
             isOpenRunWindowOnStart = { settings.openRunWindowOnStart },
             onOpenRunWindowOnStartChanged = { selected ->
                 settings.openRunWindowOnStart = selected
             }
         )
-        val statusRefreshAlarm = Alarm(Alarm.ThreadToUse.SWING_THREAD, project)
+        val statusRefreshAlarm = Alarm(Alarm.ThreadToUse.SWING_THREAD, disposable)
+        val treeRefreshAlarm = Alarm(Alarm.ThreadToUse.SWING_THREAD, disposable)
         fun scheduleStatusRefresh() {
             statusRefreshAlarm.cancelAllRequests()
             statusRefreshAlarm.addRequest(
@@ -108,17 +121,32 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
                 STATUS_REFRESH_DELAY_MS.toLong()
             )
         }
+        fun scheduleTreeRefresh() {
+            treeRefreshAlarm.cancelAllRequests()
+            treeRefreshAlarm.addRequest(
+                {
+                    if (!project.isDisposed) {
+                        refreshTree()
+                    }
+                },
+                TREE_REFRESH_DELAY_MS.toLong()
+            )
+        }
         EditorFactory.getInstance().eventMulticaster.addDocumentListener(
             object : DocumentListener {
                 override fun documentChanged(event: DocumentEvent) {
                     if (project.isDisposed) return
-                    val currentWatchedPaths = watchedPaths.get()
-                    if (currentWatchedPaths.isEmpty()) return
                     val virtualFile = FileDocumentManager.getInstance()
                         .getFile(event.document) ?: return
                     val documentPath = runCatching {
                         Path.of(virtualFile.path).normalize()
                     }.getOrNull() ?: return
+                    if (ModuleSyncStatusWatcher.isModuleConfigPath(documentPath)) {
+                        scheduleTreeRefresh()
+                        return
+                    }
+                    val currentWatchedPaths = watchedPaths.get()
+                    if (currentWatchedPaths.isEmpty()) return
                     if (!ModuleSyncStatusWatcher.isRelevantPathChange(
                             documentPath,
                             currentWatchedPaths
@@ -131,7 +159,7 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
             },
             disposable
         )
-        val messageBusConnection = ApplicationManager.getApplication().messageBus.connect(project)
+        val messageBusConnection = ApplicationManager.getApplication().messageBus.connect(disposable)
         messageBusConnection.subscribe(
             KmpModuleSyncSettings.GROUP_DEPENDENCIES_CHANGED,
             object : KmpModuleSyncSettings.GroupDependenciesListener {
@@ -141,20 +169,36 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
             }
         )
         messageBusConnection.subscribe(
+            KmpModuleSyncSettings.HIDE_EMPTY_GROUPS_CHANGED,
+            object : KmpModuleSyncSettings.HideEmptyGroupsListener {
+                override fun hideEmptyGroupsChanged(enabled: Boolean) {
+                    refreshTree(hideEmptyGroups = enabled)
+                }
+            }
+        )
+        messageBusConnection.subscribe(
             VirtualFileManager.VFS_CHANGES,
             object : BulkFileListener {
                 override fun after(events: List<VFileEvent>) {
                     if (project.isDisposed) return
+                    val eventPaths = events.map { event ->
+                        event to runCatching { Path.of(event.path).normalize() }.getOrNull()
+                    }
+                    val projectBasePath = project.basePath
+                    val moduleConfigChanged = eventPaths.any { (event, eventPath) ->
+                        (eventPath != null && ModuleSyncStatusWatcher.isModuleConfigPath(eventPath)) ||
+                            isRelevantDirectoryEvent(event, eventPath, projectBasePath)
+                    }
+                    if (moduleConfigChanged) {
+                        scheduleTreeRefresh()
+                    }
                     val currentWatchedPaths = watchedPaths.get()
                     if (currentWatchedPaths.isEmpty()) return
-                    val relevant = events.any { event ->
-                        val eventPath = runCatching {
-                            Path.of(event.path).normalize()
-                        }.getOrNull()
+                    val statusRelevant = eventPaths.any { (_, eventPath) ->
                         eventPath != null &&
                             ModuleSyncStatusWatcher.isRelevantPathChange(eventPath, currentWatchedPaths)
                     }
-                    if (!relevant) return
+                    if (!statusRelevant) return
                     scheduleStatusRefresh()
                 }
             }
@@ -162,7 +206,11 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
         val panel = SimpleToolWindowPanel(true, true)
         val refreshToolbar = ActionManager.getInstance().createActionToolbar(
             "KmpModuleSyncToolWindowLeft",
-            DefaultActionGroup().apply { add(refreshAction) },
+            DefaultActionGroup().apply {
+                add(syncAllAction)
+                add(ModulePublishAllAction(project, PublishVariant.DEBUG))
+                add(ModulePublishAllAction(project, PublishVariant.RELEASE))
+            },
             true
         )
         refreshToolbar.targetComponent = panel
@@ -188,6 +236,21 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
         return panel
     }
 
+    private fun isRelevantDirectoryEvent(
+        event: VFileEvent,
+        eventPath: Path?,
+        projectBasePath: String?
+    ): Boolean {
+        val isDirectory = when (event) {
+            is VFileCreateEvent -> event.isDirectory
+            is VFileDeleteEvent -> runCatching { event.file.isDirectory }.getOrDefault(false)
+            is VFileMoveEvent -> runCatching { event.file.isDirectory }.getOrDefault(false)
+            else -> false
+        }
+        if (!isDirectory || eventPath == null) return false
+        return ModuleSyncStatusWatcher.isRelevantDirectoryPath(eventPath, projectBasePath)
+    }
+
     private fun invalidateTreeLayout(tree: Tree, renderer: ModuleTreeCellRenderer) {
         renderer.invalidateColumnWidths()
         tree.invalidate()
@@ -204,7 +267,8 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
     private fun updateModulesTree(
         tree: Tree,
         project: Project,
-        groupDependencies: Boolean
+        groupDependencies: Boolean,
+        hideEmptyGroups: Boolean
     ): List<SyncModule> {
         val expandedKeys = captureExpandedKeys(tree)
         val modules = SyncModuleScanner.scan(project)
@@ -219,48 +283,138 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
                     }
                 )
             )
+        val unsavedDocuments = ModuleSyncStatusWatcher.unsavedDocumentsContent()
+        val unsavedContent: (Path) -> ByteArray? = { path ->
+            unsavedDocuments[path.toAbsolutePath().normalize()]
+        }
         pairs.forEach { pair ->
             val pairNode = PairTreeNode(
                 pair,
-                ModuleSyncStatusEvaluator.evaluate(pair, ModuleSyncStatusWatcher::unsavedDocumentContent),
-                ModuleSyncStatusEvaluator.evaluateTest(
-                    pair,
-                    ModuleSyncStatusWatcher::unsavedDocumentContent
-                )
+                ModuleSyncStatusEvaluator.evaluate(pair, unsavedContent),
+                if (pair.hasCommonTest) {
+                    ModuleSyncStatusEvaluator.evaluateTest(pair, unsavedContent)
+                } else {
+                    ModuleSyncStatus.UNSYNCED
+                }
             )
             val pairTree = DefaultMutableTreeNode(pairNode)
+            fun createLocalDependenciesTree(): DefaultMutableTreeNode? {
+                val scopes = listOf(
+                    Triple(
+                        "commonMain",
+                        pair.source?.localDependencies.orEmpty(),
+                        pair.target?.localDependencies.orEmpty()
+                    ),
+                    Triple(
+                        "commonTest",
+                        pair.source?.localTestDependencies.orEmpty(),
+                        pair.target?.localTestDependencies.orEmpty()
+                    ),
+                    Triple(
+                        "nativeMain",
+                        pair.source?.localNativeMainDependencies.orEmpty(),
+                        pair.target?.localNativeMainDependencies.orEmpty()
+                    ),
+                    Triple(
+                        "nativeTest",
+                        pair.source?.localNativeTestDependencies.orEmpty(),
+                        pair.target?.localNativeTestDependencies.orEmpty()
+                    )
+                )
+                val normalizedScopes = scopes.map { (scope, sourceModules, targetModules) ->
+                    Triple(
+                        scope,
+                        distinctLocalModules(sourceModules),
+                        distinctLocalModules(targetModules)
+                    )
+                }
+                val totalCount = normalizedScopes.sumOf { it.second.size + it.third.size }
+                if (hideEmptyGroups && totalCount == 0) return null
+                val localTree = DefaultMutableTreeNode(
+                    DependencyScopeTreeNode(
+                        pairNode.key,
+                        LOCAL_DEPENDENCIES_SCOPE,
+                        totalCount
+                    )
+                )
+                normalizedScopes.forEach { (scope, sourceModules, targetModules) ->
+                    val scopeCount = sourceModules.size + targetModules.size
+                    if (hideEmptyGroups && scopeCount == 0) return@forEach
+                    val scopeTree = DefaultMutableTreeNode(
+                        DependencyScopeTreeNode(pairNode.key, scope, scopeCount)
+                    )
+                    if (!hideEmptyGroups || sourceModules.isNotEmpty()) {
+                        val sourceTree = DefaultMutableTreeNode(
+                            DependencyScopeTreeNode(pairNode.key, SOURCE_SIDE, sourceModules.size)
+                        )
+                        sourceModules.forEach { module ->
+                            sourceTree.add(
+                                DefaultMutableTreeNode(
+                                    LocalModuleTreeNode(pairNode.key, scope, SOURCE_SIDE, module)
+                                )
+                            )
+                        }
+                        scopeTree.add(sourceTree)
+                    }
+                    if (!hideEmptyGroups || targetModules.isNotEmpty()) {
+                        val targetTree = DefaultMutableTreeNode(
+                            DependencyScopeTreeNode(pairNode.key, TARGET_SIDE, targetModules.size)
+                        )
+                        targetModules.forEach { module ->
+                            targetTree.add(
+                                DefaultMutableTreeNode(
+                                    LocalModuleTreeNode(pairNode.key, scope, TARGET_SIDE, module)
+                                )
+                            )
+                        }
+                        scopeTree.add(targetTree)
+                    }
+                    localTree.add(scopeTree)
+                }
+                return localTree
+            }
             if (groupDependencies) {
                 pair.pluginGroup?.let { pluginGroup ->
                     pairTree.add(createGroupTree(pairNode.key, pluginGroup))
                 }
                 val commonMainCount = pair.dependencyGroups.sumOf { it.dependencies.size }
                 val commonTestCount = pair.testDependencyGroups.sumOf { it.dependencies.size }
+                val nativeMainCount = pair.nativeMainDependencyGroups.sumOf { it.dependencies.size }
+                val nativeTestCount = pair.nativeTestDependencyGroups.sumOf { it.dependencies.size }
                 val dependenciesTree = DefaultMutableTreeNode(
                     DependencyScopeTreeNode(
                         pairNode.key,
                         "Dependencies",
-                        commonMainCount + commonTestCount
+                        commonMainCount + commonTestCount + nativeMainCount + nativeTestCount
                     )
                 )
-                val commonMainTree = DefaultMutableTreeNode(
-                    DependencyScopeTreeNode(pairNode.key, "commonMain", commonMainCount)
-                )
-                pair.dependencyGroups.forEach { group ->
-                    commonMainTree.add(createGroupTree("${pairNode.key}:commonMain", group))
+                fun addScopeTree(
+                    scope: String,
+                    count: Int,
+                    groups: List<DependencyGroup>
+                ) {
+                    if (hideEmptyGroups && count == 0) return
+                    val scopeTree = DefaultMutableTreeNode(
+                        DependencyScopeTreeNode(pairNode.key, scope, count)
+                    )
+                    groups.forEach { group ->
+                        scopeTree.add(createGroupTree("${pairNode.key}:$scope", group))
+                    }
+                    dependenciesTree.add(scopeTree)
                 }
-                dependenciesTree.add(commonMainTree)
-                val commonTestTree = DefaultMutableTreeNode(
-                    DependencyScopeTreeNode(pairNode.key, "commonTest", commonTestCount)
-                )
-                pair.testDependencyGroups.forEach { group ->
-                    commonTestTree.add(createGroupTree("${pairNode.key}:commonTest", group))
+                addScopeTree("commonMain", commonMainCount, pair.dependencyGroups)
+                addScopeTree("commonTest", commonTestCount, pair.testDependencyGroups)
+                addScopeTree("nativeMain", nativeMainCount, pair.nativeMainDependencyGroups)
+                addScopeTree("nativeTest", nativeTestCount, pair.nativeTestDependencyGroups)
+                if (!hideEmptyGroups || dependenciesTree.childCount > 0) {
+                    pairTree.add(dependenciesTree)
                 }
-                dependenciesTree.add(commonTestTree)
-                pairTree.add(dependenciesTree)
+                createLocalDependenciesTree()?.let { pairTree.add(it) }
             } else {
                 pair.pluginGroup?.dependencies?.forEach { dependency ->
                     pairTree.add(DefaultMutableTreeNode(DependencyVersionTreeNode(dependency)))
                 }
+                createLocalDependenciesTree()?.let { pairTree.add(it) }
                 pair.dependencyGroups.flatMap { it.dependencies }.forEach { dependency ->
                     pairTree.add(
                         DefaultMutableTreeNode(
@@ -275,6 +429,20 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
                         )
                     )
                 }
+                pair.nativeMainDependencyGroups.flatMap { it.dependencies }.forEach { dependency ->
+                    pairTree.add(
+                        DefaultMutableTreeNode(
+                            DependencyVersionTreeNode(dependency, showGroup = true)
+                        )
+                    )
+                }
+                pair.nativeTestDependencyGroups.flatMap { it.dependencies }.forEach { dependency ->
+                    pairTree.add(
+                        DefaultMutableTreeNode(
+                            DependencyVersionTreeNode(dependency, showGroup = true)
+                        )
+                    )
+                }
             }
             root.add(pairTree)
         }
@@ -282,6 +450,11 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
         restoreExpandedKeys(tree, expandedKeys)
         return modules
     }
+
+    private fun distinctLocalModules(
+        modules: List<LocalModuleDependency>
+    ): List<LocalModuleDependency> =
+        modules.distinctBy { listOf(it.moduleName, it.directoryPath) }
 
     private fun createGroupTree(pairKey: String, group: DependencyGroup): DefaultMutableTreeNode {
         val groupNode = DependencyGroupTreeNode(pairKey, group)
@@ -339,5 +512,9 @@ internal class SyncToolWindowFactory : ToolWindowFactory, DumbAware {
 
     private companion object {
         private const val STATUS_REFRESH_DELAY_MS = 200
+        private const val TREE_REFRESH_DELAY_MS = 300
+        private const val LOCAL_DEPENDENCIES_SCOPE = "Dependencies Local"
+        private const val SOURCE_SIDE = "source"
+        private const val TARGET_SIDE = "ohos-target"
     }
 }

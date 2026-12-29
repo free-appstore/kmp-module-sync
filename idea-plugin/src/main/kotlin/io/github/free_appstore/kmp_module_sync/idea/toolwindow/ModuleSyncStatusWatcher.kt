@@ -1,7 +1,6 @@
 package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
 import com.intellij.openapi.fileEditor.FileDocumentManager
-import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.ui.treeStructure.Tree
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncGradlePlugin
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModule
@@ -15,6 +14,37 @@ import javax.swing.tree.DefaultTreeModel
 internal object ModuleSyncStatusWatcher {
 
     private val GENERATED_DIRECTORY_NAMES = listOf("syncModuleSync", "kmpModuleSync")
+    private val MODULE_CONFIG_FILE_NAMES = setOf(
+        "build.gradle.kts",
+        "build.gradle",
+        "libs.versions.toml"
+    )
+    private val EXCLUDED_DIRECTORY_NAMES = setOf(
+        ".git", ".gradle", ".idea", ".kotlin", ".intellijPlatform",
+        "build", "node_modules", "oh_modules", ".hvigor", ".cxx", "out", "src"
+    )
+
+    /**
+     * 判断文件是否为会影响依赖或版本号展示的构建配置/版本目录文件。
+     */
+    fun isModuleConfigPath(path: Path): Boolean =
+        path.fileName?.toString() in MODULE_CONFIG_FILE_NAMES
+
+    /**
+     * 判断目录路径是否属于需要触发模块重新扫描的目录（排除构建产物、IDE 配置等）。
+     */
+    fun isRelevantDirectoryPath(path: Path, projectBasePath: String? = null): Boolean {
+        val normalizedPath = path.toAbsolutePath().normalize()
+        val relativePath = if (projectBasePath != null) {
+            runCatching {
+                val base = Path.of(projectBasePath).toAbsolutePath().normalize()
+                if (normalizedPath.startsWith(base)) base.relativize(normalizedPath) else normalizedPath
+            }.getOrDefault(normalizedPath)
+        } else {
+            normalizedPath
+        }
+        return relativePath.none { it.toString() in EXCLUDED_DIRECTORY_NAMES }
+    }
 
     fun collectWatchedPaths(modules: List<SyncModule>): List<Path> {
         val paths = mutableListOf<Path>()
@@ -23,6 +53,8 @@ internal object ModuleSyncStatusWatcher {
             if (SyncGradlePlugin.SOURCE in module.plugins) {
                 paths.add(moduleRoot.resolve("src").resolve("commonMain"))
                 paths.add(moduleRoot.resolve("src").resolve("commonTest"))
+                paths.add(moduleRoot.resolve("src").resolve("nativeMain"))
+                paths.add(moduleRoot.resolve("src").resolve("nativeTest"))
             }
             if (SyncGradlePlugin.OHOS_TARGET in module.plugins) {
                 GENERATED_DIRECTORY_NAMES.forEach { name ->
@@ -45,21 +77,26 @@ internal object ModuleSyncStatusWatcher {
         }
 
     /**
-     * 获取源文件的未保存文档内容，若文档未打开或已保存则返回 null，此时按磁盘内容比较。
+     * 一次性收集所有未保存文档的内容（按文件路径映射），避免逐个文件查找 VirtualFile 与 Document。
      */
-    internal fun unsavedDocumentContent(path: Path): ByteArray? = runCatching {
-        val virtualFile = LocalFileSystem.getInstance().findFileByPath(path.toString())
-            ?: return@runCatching null
+    internal fun unsavedDocumentsContent(): Map<Path, ByteArray> = runCatching {
         val documentManager = FileDocumentManager.getInstance()
-        val document = documentManager.getCachedDocument(virtualFile)
-            ?: return@runCatching null
-        if (!documentManager.isDocumentUnsaved(document)) return@runCatching null
-        document.text.toByteArray(Charsets.UTF_8)
-    }.getOrNull()
+        documentManager.unsavedDocuments.mapNotNull { document ->
+            val virtualFile = documentManager.getFile(document) ?: return@mapNotNull null
+            val path = runCatching {
+                Path.of(virtualFile.path).toAbsolutePath().normalize()
+            }.getOrNull() ?: return@mapNotNull null
+            path to document.text.toByteArray(Charsets.UTF_8)
+        }.toMap()
+    }.getOrDefault(emptyMap())
 
     fun refreshSyncStatuses(tree: Tree): Boolean {
         val model = tree.model as? DefaultTreeModel ?: return false
         val root = model.root as? DefaultMutableTreeNode ?: return false
+        val unsavedContent = unsavedDocumentsContent()
+        val contentProvider: (Path) -> ByteArray? = { path ->
+            unsavedContent[path.toAbsolutePath().normalize()]
+        }
         val changedNodes = mutableListOf<DefaultMutableTreeNode>()
         fun visit(node: DefaultMutableTreeNode) {
             for (index in 0 until node.childCount) {
@@ -68,12 +105,13 @@ internal object ModuleSyncStatusWatcher {
                 if (nodeData != null) {
                     val currentStatus = ModuleSyncStatusEvaluator.evaluate(
                         nodeData.pair,
-                        ::unsavedDocumentContent
+                        contentProvider
                     )
-                    val currentTestStatus = ModuleSyncStatusEvaluator.evaluateTest(
-                        nodeData.pair,
-                        ::unsavedDocumentContent
-                    )
+                    val currentTestStatus = if (nodeData.pair.hasCommonTest) {
+                        ModuleSyncStatusEvaluator.evaluateTest(nodeData.pair, contentProvider)
+                    } else {
+                        ModuleSyncStatus.UNSYNCED
+                    }
                     if (currentStatus != nodeData.syncStatus ||
                         currentTestStatus != nodeData.testSyncStatus
                     ) {

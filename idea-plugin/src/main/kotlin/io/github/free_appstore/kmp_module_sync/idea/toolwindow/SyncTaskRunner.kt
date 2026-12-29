@@ -1,28 +1,24 @@
 package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
-import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.executors.DefaultRunExecutor
-import com.intellij.execution.filters.TextConsoleBuilderFactory
-import com.intellij.execution.process.ColoredProcessHandler
-import com.intellij.execution.process.ProcessEvent
-import com.intellij.execution.process.ProcessListener
-import com.intellij.execution.ui.RunContentDescriptor
-import com.intellij.execution.ui.RunContentManager
-import com.intellij.icons.AllIcons
 import com.intellij.ide.actions.SynchronizeCurrentFileAction
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.externalSystem.model.execution.ExternalSystemTaskExecutionSettings
+import com.intellij.openapi.externalSystem.service.execution.ProgressExecutionMode
+import com.intellij.openapi.externalSystem.task.TaskCallback
+import com.intellij.openapi.externalSystem.util.ExternalSystemUtil
+import com.intellij.openapi.externalSystem.util.task.TaskExecutionSpec
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.util.IconUtil
+import io.github.free_appstore.kmp_module_sync.idea.icons.PluginIcons
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModule
 import io.github.free_appstore.kmp_module_sync.idea.settings.KmpModuleSyncSettings
-import java.awt.Color
+import org.jetbrains.plugins.gradle.util.GradleConstants
 import java.io.File
-import java.nio.charset.StandardCharsets
 import javax.swing.Icon
 
 /**
@@ -35,54 +31,136 @@ internal enum class PublishVariant(
 ) {
     DEBUG(
         label = "Debug",
-        icon = IconUtil.colorize(AllIcons.Actions.Upload, Color.decode("#548AF7")),
+        icon = PluginIcons.GreenUpload,
         taskName = "publishDebugBinariesToHarmonyApp"
     ),
     RELEASE(
         label = "Release",
-        icon = IconUtil.colorize(AllIcons.Actions.Upload, Color.decode("#499C54")),
+        icon = PluginIcons.BlueUpload,
         taskName = "publishReleaseBinariesToHarmonyApp"
     )
 }
 
 /**
- * 模块右键菜单触发的 Gradle 任务执行器。
+ * 模块右键菜单或工具窗口顶部按钮触发的 Gradle 任务执行器。
  *
- * 任务输出以独立标签页的形式展示在 IDEA 的“运行”工具窗口中，
- * 但不会主动激活该工具窗口或跳转到对应标签页。
+ * 通过 IDEA 的 Gradle 集成执行任务：运行窗口使用 Gradle 控制台标签页展示，
+ * 同时在右下角显示可取消的后台进度条。
  */
 internal object SyncTaskRunner {
 
     private val LOG = Logger.getInstance(SyncTaskRunner::class.java)
     private const val NOTIFICATION_GROUP_ID = "KMP Module Sync"
-    private const val SYNC_COMMON_MAIN_TASK_NAME = "syncCommonMainToTarget"
-    private const val SYNC_COMMON_TEST_TASK_NAME = "syncCommonTestToTarget"
+    private const val ALL_MODULES_LABEL = "全部"
+    private const val SYNC_MAIN_SOURCE_SETS_TASK_NAME = "syncMainSourceSetsToTarget"
+    private const val SYNC_TEST_SOURCE_SETS_TASK_NAME = "syncTestSourceSetsToTarget"
     private const val GRADLE_WRAPPER_NOT_FOUND_MESSAGE = "未找到 Gradle Wrapper，无法执行任务"
 
     /**
-     * 执行 source 模块的 `:syncCommonMainToTarget` 任务，仅同步 commonMain。
+     * 执行 source 模块的 `:syncMainSourceSetsToTarget` 任务，同步 commonMain 与 nativeMain。
      */
-    fun syncCommonMainToTarget(
+    fun syncMainSourceSetsToTarget(
         project: Project,
         sourceModule: SyncModule,
         onSuccess: () -> Unit = {}
     ) {
-        runGradleTask(
-            project = project,
-            module = sourceModule,
-            taskName = SYNC_COMMON_MAIN_TASK_NAME,
-            title = "同步公共源集至目标",
-            icon = AllIcons.Actions.Refresh,
-            successMessage = "同步成功",
-            failureMessage = "同步失败",
-            onSuccess = onSuccess
-        )
+        runSyncMainSourceSetsToTarget(project, sourceModule, onSuccess)
     }
 
     /**
-     * 执行 source 模块的 `:syncCommonTestToTarget` 任务，仅同步 commonTest。
+     * 依次执行所有 source 模块的 `:syncMainSourceSetsToTarget` 任务。
+     *
+     * 批量同步结束后只显示一条合并通知；全部成功显示 `(全部)` 成功提示，否则显示 `(全部)` 失败提示。
      */
-    fun syncCommonTestToTarget(
+    fun syncAllMainSourceSetsToTarget(
+        project: Project,
+        sourceModules: List<SyncModule>,
+        onEachSuccess: () -> Unit = {}
+    ) {
+        val uniqueModules = sourceModules.distinctBy { it.directoryPath }
+        if (uniqueModules.isEmpty()) return
+        var succeededCount = 0
+        var failedCount = 0
+        var finishedCount = 0
+        runSequentially(project, uniqueModules) { module, onNext ->
+            runSyncMainSourceSetsToTarget(
+                project = project,
+                sourceModule = module,
+                onSuccess = {
+                    succeededCount++
+                    onEachSuccess()
+                },
+                onFailure = {
+                    failedCount++
+                },
+                onFinished = {
+                    finishedCount++
+                    if (finishedCount == uniqueModules.size) {
+                        if (failedCount == 0 && succeededCount == uniqueModules.size) {
+                            notify(
+                                project,
+                                mainSyncSuccessMessage(ALL_MODULES_LABEL),
+                                NotificationType.INFORMATION
+                            )
+                        } else {
+                            notify(
+                                project,
+                                mainSyncFailureMessage(ALL_MODULES_LABEL),
+                                NotificationType.ERROR
+                            )
+                        }
+                    }
+                    onNext()
+                },
+                successMessage = null,
+                failureMessage = null
+            )
+        }
+    }
+
+    private fun runSyncMainSourceSetsToTarget(
+        project: Project,
+        sourceModule: SyncModule,
+        onSuccess: () -> Unit,
+        onFinished: () -> Unit = {},
+        onFailure: () -> Unit = {},
+        successMessage: String? = mainSyncSuccessMessage(sourceModule.relativePath),
+        failureMessage: String? = mainSyncFailureMessage(sourceModule.relativePath)
+    ) {
+        runGradleTask(
+            project = project,
+            module = sourceModule,
+            taskName = SYNC_MAIN_SOURCE_SETS_TASK_NAME,
+            successMessage = successMessage,
+            failureMessage = failureMessage,
+            onSuccess = onSuccess,
+            onFailure = onFailure,
+            onFinished = onFinished
+        )
+    }
+
+    private fun mainSyncSuccessMessage(moduleLabel: String): String =
+        "已同步 Main 源集至目标模块 ($moduleLabel)"
+
+    private fun mainSyncFailureMessage(moduleLabel: String): String =
+        "已同步 Main 源集至目标模块失败 ($moduleLabel)"
+
+    private fun testSyncSuccessMessage(moduleLabel: String): String =
+        "已同步 Test 源集至目标模块 ($moduleLabel)"
+
+    private fun testSyncFailureMessage(moduleLabel: String): String =
+        "已同步 Test 源集至目标模块失败 ($moduleLabel)"
+
+    private fun publishSuccessMessage(moduleLabel: String): String =
+        "已发布至 harmonyApp ($moduleLabel)"
+
+    private fun publishFailureMessage(moduleLabel: String): String =
+        "发布至 harmonyApp 失败 ($moduleLabel)"
+
+    /**
+     * 执行 source 模块的 `:syncTestSourceSetsToTarget` 任务，同步 commonTest 与 nativeTest。
+     */
+    fun syncTestSourceSetsToTarget(
         project: Project,
         sourceModule: SyncModule,
         onSuccess: () -> Unit = {}
@@ -90,11 +168,9 @@ internal object SyncTaskRunner {
         runGradleTask(
             project = project,
             module = sourceModule,
-            taskName = SYNC_COMMON_TEST_TASK_NAME,
-            title = "同步公共测试源集至目标",
-            icon = AllIcons.Actions.Refresh,
-            successMessage = "同步公共测试源集成功",
-            failureMessage = "同步公共测试源集失败",
+            taskName = SYNC_TEST_SOURCE_SETS_TASK_NAME,
+            successMessage = testSyncSuccessMessage(sourceModule.relativePath),
+            failureMessage = testSyncFailureMessage(sourceModule.relativePath),
             onSuccess = onSuccess
         )
     }
@@ -107,131 +183,191 @@ internal object SyncTaskRunner {
         targetModule: SyncModule,
         variant: PublishVariant
     ) {
+        runPublishToHarmonyApp(project, targetModule, variant)
+    }
+
+    /**
+     * 依次执行所有开启了 HarmonyApp 的 ohos-target 模块的 Debug/Release 发布任务。
+     *
+     * 发布多个模块时合并为一条通知并显示 `(全部)`；只发布一个模块时显示该模块名称。
+     */
+    fun publishAllToHarmonyApp(
+        project: Project,
+        targetModules: List<SyncModule>,
+        variant: PublishVariant,
+        onEachSuccess: () -> Unit = {}
+    ) {
+        val uniqueModules = targetModules.distinctBy { it.directoryPath }
+        if (uniqueModules.isEmpty()) return
+        if (uniqueModules.size == 1) {
+            val module = uniqueModules.single()
+            runPublishToHarmonyApp(
+                project = project,
+                targetModule = module,
+                variant = variant,
+                onSuccess = onEachSuccess
+            )
+            return
+        }
+        var succeededCount = 0
+        var failedCount = 0
+        var finishedCount = 0
+        runSequentially(project, uniqueModules) { module, onNext ->
+            runPublishToHarmonyApp(
+                project = project,
+                targetModule = module,
+                variant = variant,
+                onSuccess = {
+                    succeededCount++
+                    onEachSuccess()
+                },
+                onFailure = {
+                    failedCount++
+                },
+                onFinished = {
+                    finishedCount++
+                    if (finishedCount == uniqueModules.size) {
+                        if (failedCount == 0 && succeededCount == uniqueModules.size) {
+                            notify(
+                                project,
+                                publishSuccessMessage(ALL_MODULES_LABEL),
+                                NotificationType.INFORMATION
+                            )
+                        } else {
+                            notify(
+                                project,
+                                publishFailureMessage(ALL_MODULES_LABEL),
+                                NotificationType.ERROR
+                            )
+                        }
+                    }
+                    onNext()
+                },
+                successMessage = null,
+                failureMessage = null
+            )
+        }
+    }
+
+    private fun runPublishToHarmonyApp(
+        project: Project,
+        targetModule: SyncModule,
+        variant: PublishVariant,
+        onSuccess: () -> Unit = {},
+        onFailure: () -> Unit = {},
+        onFinished: () -> Unit = {},
+        successMessage: String? = publishSuccessMessage(targetModule.relativePath),
+        failureMessage: String? = publishFailureMessage(targetModule.relativePath)
+    ) {
         runGradleTask(
             project = project,
             module = targetModule,
             taskName = variant.taskName,
-            title = "发布 ${variant.label} 至 HarmonyApp",
-            icon = variant.icon,
-            successMessage = "发布 ${variant.label} 成功",
-            failureMessage = "发布 ${variant.label} 失败"
+            successMessage = successMessage,
+            failureMessage = failureMessage,
+            onSuccess = onSuccess,
+            onFailure = onFailure,
+            onFinished = onFinished
         )
+    }
+
+    private fun runSequentially(
+        project: Project,
+        modules: List<SyncModule>,
+        runTask: (SyncModule, onFinished: () -> Unit) -> Unit
+    ) {
+        val uniqueModules = modules.distinctBy { it.directoryPath }
+        fun runAt(index: Int) {
+            if (project.isDisposed) return
+            val module = uniqueModules.getOrNull(index) ?: return
+            runTask(module) { runAt(index + 1) }
+        }
+        runAt(0)
     }
 
     private fun runGradleTask(
         project: Project,
         module: SyncModule,
         taskName: String,
-        title: String,
-        icon: Icon,
-        successMessage: String,
-        failureMessage: String,
-        onSuccess: () -> Unit = {}
+        successMessage: String?,
+        failureMessage: String?,
+        onSuccess: () -> Unit = {},
+        onFailure: () -> Unit = {},
+        onFinished: () -> Unit = {}
     ) {
         val basePath = project.basePath
-        val wrapper = basePath?.let(::findGradleWrapper)
-        if (basePath == null || wrapper == null) {
+        if (basePath == null || findGradleWrapper(basePath) == null) {
             notify(project, GRADLE_WRAPPER_NOT_FOUND_MESSAGE, NotificationType.ERROR)
             return
         }
         val taskPath = toGradleTaskPath(module, taskName)
-        val commandLine = createCommandLine(wrapper, basePath, taskPath)
-        LOG.info("Executing KMP Module Sync: ${commandLine.commandLineString}")
-        ApplicationManager.getApplication().executeOnPooledThread {
-            if (project.isDisposed) return@executeOnPooledThread
-            val processHandler = try {
-                ColoredProcessHandler(commandLine)
-            } catch (exception: Exception) {
-                LOG.warn("Failed to start Gradle task: $taskPath", exception)
-                ApplicationManager.getApplication().invokeLater {
-                    notify(project, failureMessage, NotificationType.ERROR)
-                }
-                return@executeOnPooledThread
-            }
-            processHandler.setShouldDestroyProcessRecursively(true)
-            ApplicationManager.getApplication().invokeLater {
-                if (project.isDisposed) {
-                    processHandler.destroyProcess()
-                    return@invokeLater
-                }
-                attachToRunToolWindow(
-                    project = project,
-                    processHandler = processHandler,
-                    displayName = "$title (${module.relativePath})",
-                    icon = icon,
-                    taskPath = taskPath,
-                    successMessage = successMessage,
-                    failureMessage = failureMessage,
-                    onSuccess = onSuccess
-                )
-            }
+        val settings = ExternalSystemTaskExecutionSettings().apply {
+            externalProjectPath = basePath
+            taskNames = listOf(taskPath)
+            externalSystemIdString = GradleConstants.SYSTEM_ID.id
         }
-    }
+        val openRunWindow = KmpModuleSyncSettings.getInstance().openRunWindowOnStart
+        LOG.info("Executing KMP Module Sync Gradle task: $taskPath")
+        val spec = TaskExecutionSpec.create()
+            .withProject(project)
+            .withSystemId(GradleConstants.SYSTEM_ID)
+            .withExecutorId(DefaultRunExecutor.EXECUTOR_ID)
+            .withSettings(settings)
+            .withProgressExecutionMode(ProgressExecutionMode.IN_BACKGROUND_ASYNC)
+            .withActivateToolWindowBeforeRun(openRunWindow)
+            .withActivateToolWindowOnFailure(false)
+            .dontNavigateToError()
+            .withCallback(object : TaskCallback {
+                override fun onSuccess() {
+                    handleTaskResult(succeeded = true)
+                }
 
-    private fun attachToRunToolWindow(
-        project: Project,
-        processHandler: ColoredProcessHandler,
-        displayName: String,
-        icon: Icon,
-        taskPath: String,
-        successMessage: String,
-        failureMessage: String,
-        onSuccess: () -> Unit
-    ) {
-        val console = TextConsoleBuilderFactory.getInstance().createBuilder(project).console
-        console.attachToProcess(processHandler)
-        processHandler.addProcessListener(object : ProcessListener {
-            override fun processTerminated(event: ProcessEvent) {
-                val exitCode = event.exitCode
-                ApplicationManager.getApplication().invokeLater {
-                    if (project.isDisposed) return@invokeLater
-                    if (exitCode == 0) {
-                        reloadProjectFromDisk(project)
-                        runCatching { onSuccess() }
-                            .onFailure { LOG.warn("Failed to handle Gradle task success callback", it) }
-                        notify(project, successMessage, NotificationType.INFORMATION)
-                    } else {
-                        LOG.warn("Gradle task $taskPath failed with exit code $exitCode")
-                        notify(project, failureMessage, NotificationType.ERROR)
+                override fun onFailure() {
+                    handleTaskResult(succeeded = false)
+                }
+
+                private fun handleTaskResult(succeeded: Boolean) {
+                    ApplicationManager.getApplication().invokeLater {
+                        if (project.isDisposed) return@invokeLater
+                        if (succeeded) {
+                            reloadProjectFromDisk(project)
+                            runCatching { onSuccess() }
+                                .onFailure {
+                                    LOG.warn("Failed to handle Gradle task success callback", it)
+                                }
+                            if (successMessage != null) {
+                                notify(project, successMessage, NotificationType.INFORMATION)
+                            }
+                        } else {
+                            LOG.warn("Gradle task $taskPath failed")
+                            runCatching { onFailure() }
+                                .onFailure {
+                                    LOG.warn("Failed to handle Gradle task failure callback", it)
+                                }
+                            if (failureMessage != null) {
+                                notify(project, failureMessage, NotificationType.ERROR)
+                            }
+                        }
+                        runCatching { onFinished() }
+                            .onFailure {
+                                LOG.warn("Failed to handle Gradle task finish callback", it)
+                            }
                     }
                 }
+            })
+            .build()
+        try {
+            ExternalSystemUtil.runTask(spec)
+        } catch (exception: Exception) {
+            LOG.warn("Failed to start Gradle task: $taskPath", exception)
+            runCatching { onFailure() }
+                .onFailure { LOG.warn("Failed to handle Gradle task failure callback", it) }
+            if (failureMessage != null) {
+                notify(project, failureMessage, NotificationType.ERROR)
             }
-        })
-        val runContent = RunContentDescriptor(
-            console,
-            processHandler,
-            console.component,
-            displayName,
-            icon
-        )
-        val openRunWindow = KmpModuleSyncSettings.getInstance().openRunWindowOnStart
-        runContent.isActivateToolWindowWhenAdded = openRunWindow
-        runContent.isSelectContentWhenAdded = openRunWindow
-        runContent.isAutoFocusContent = false
-        RunContentManager.getInstance(project).showRunContent(
-            DefaultRunExecutor.getRunExecutorInstance(),
-            runContent
-        )
-        processHandler.startNotify()
-    }
-
-    private fun createCommandLine(
-        wrapper: File,
-        basePath: String,
-        taskPath: String
-    ): GeneralCommandLine {
-        val command = buildList {
-            if (SystemInfo.isWindows) {
-                add("cmd.exe")
-                add("/c")
-            }
-            add(wrapper.absolutePath)
-            add(taskPath)
+            runCatching { onFinished() }
+                .onFailure { LOG.warn("Failed to handle Gradle task finish callback", it) }
         }
-        return GeneralCommandLine(command)
-            .withWorkDirectory(basePath)
-            .withCharset(StandardCharsets.UTF_8)
-            .withRedirectErrorStream(true)
     }
 
     /**

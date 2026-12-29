@@ -34,7 +34,9 @@ internal data class SyncModulePair(
     val target: SyncModule?,
     val dependencyGroups: List<DependencyGroup>,
     val testDependencyGroups: List<DependencyGroup>,
-    val pluginGroup: DependencyGroup?
+    val pluginGroup: DependencyGroup?,
+    val nativeMainDependencyGroups: List<DependencyGroup> = emptyList(),
+    val nativeTestDependencyGroups: List<DependencyGroup> = emptyList()
 ) {
 
     /**
@@ -47,12 +49,18 @@ internal data class SyncModulePair(
             ?.harmonyAppEnabled == true
 
     /**
-     * 是否在 ohos-target 模块中开启了 `moduleSyncOhosTarget.cinterop.enabled`。
+     * 是否在 ohos-target 模块中调用了 `moduleSyncOhosTarget.cinterop {}`。
      */
     val isCinteropEnabled: Boolean
         get() = target
             ?.takeIf { SyncGradlePlugin.OHOS_TARGET in it.plugins }
             ?.cinteropEnabled == true
+
+    /**
+     * source 模块是否包含 commonTest 测试源集。
+     */
+    val hasCommonTest: Boolean
+        get() = source?.hasCommonTest == true
 }
 
 /**
@@ -61,7 +69,7 @@ internal data class SyncModulePair(
 internal object SyncModulePairing {
 
     /**
-     * 配对扫描到的模块，并合并两侧 commonMain 依赖的 group、name 与版本信息。
+     * 配对扫描到的模块，并合并两侧 commonMain / commonTest / nativeMain / nativeTest 依赖的 group、name 与版本信息。
      */
     fun pair(modules: List<SyncModule>): List<SyncModulePair> {
         val sourceModules = modules.filter { SyncGradlePlugin.SOURCE in it.plugins }
@@ -112,13 +120,23 @@ internal object SyncModulePairing {
             sourceDependencies = source?.testDependencies.orEmpty(),
             targetDependencies = target?.testDependencies.orEmpty()
         )
+        val nativeMainDependencyGroups = createDependencyGroups(
+            sourceDependencies = source?.nativeMainDependencies.orEmpty(),
+            targetDependencies = target?.nativeMainDependencies.orEmpty()
+        )
+        val nativeTestDependencyGroups = createDependencyGroups(
+            sourceDependencies = source?.nativeTestDependencies.orEmpty(),
+            targetDependencies = target?.nativeTestDependencies.orEmpty()
+        )
         val pluginGroup = createPluginGroup(source, target)
         return SyncModulePair(
-            source,
-            target,
-            dependencyGroups,
-            testDependencyGroups,
-            pluginGroup
+            source = source,
+            target = target,
+            dependencyGroups = dependencyGroups,
+            testDependencyGroups = testDependencyGroups,
+            pluginGroup = pluginGroup,
+            nativeMainDependencyGroups = nativeMainDependencyGroups,
+            nativeTestDependencyGroups = nativeTestDependencyGroups
         )
     }
 

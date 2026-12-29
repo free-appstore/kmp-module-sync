@@ -2,6 +2,7 @@ package io.github.free_appstore.kmp_module_sync.ohos_target.gradle.plugin.task
 
 import io.github.free_appstore.kmp_module_sync.ohos_target.gradle.plugin.OhosTargetGradleException
 import io.github.free_appstore.kmp_module_sync.util.gradle.plugin.PluginIds
+import io.github.free_appstore.kmp_module_sync.util.gradle.plugin.ProjectWrapper
 import io.github.free_appstore.kmp_module_sync.util.gradle.plugin.asUnderscoredIdentifier
 import io.github.free_appstore.kmp_module_sync.util.gradle.plugin.capitalizeUS
 import org.gradle.api.DefaultTask
@@ -22,33 +23,32 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import java.io.File
 import javax.inject.Inject
 
-internal fun registerPublishDebugBinariesToHarmonyAppTask(target: Project, harmonyAppProjectPath: File) {
-    registerPublishBinariesToHarmonyAppTask(target, buildType = "debug", harmonyAppProjectPath)
+internal fun ProjectWrapper.registerPublishDebugBinariesToHarmonyAppTask(harmonyAppProjectPath: File) {
+    registerPublishBinariesToHarmonyAppTask(harmonyAppProjectPath, buildType = "debug")
 }
 
-internal fun registerPublishReleaseBinariesToHarmonyAppTask(target: Project, harmonyAppProjectPath: File) {
-    registerPublishBinariesToHarmonyAppTask(target, buildType = "release", harmonyAppProjectPath)
+internal fun ProjectWrapper.registerPublishReleaseBinariesToHarmonyAppTask(harmonyAppProjectPath: File) {
+    registerPublishBinariesToHarmonyAppTask(harmonyAppProjectPath, buildType = "release")
 }
 
-private fun registerPublishBinariesToHarmonyAppTask(
-    target: Project,
+private fun ProjectWrapper.registerPublishBinariesToHarmonyAppTask(
+    harmonyAppProjectPath: File,
     buildType: String,
-    harmonyAppProjectPath: File
-) {
+) = configure {
     val capBuildType = buildType.capitalizeUS()
-    val kmp = target.extensions.getByType<KotlinMultiplatformExtension>()
+    val kmp = extensions.getByType<KotlinMultiplatformExtension>()
     val ohosTargetNames = kmp.targets.names.filter { it.contains("ohos") }
 
-    if (ohosTargetNames.isEmpty()) return
+    if (ohosTargetNames.isEmpty()) return@configure
 
-    val resourceGenerationTasks = target.tasks.matching { task ->
+    val resourceGenerationTasks = this.tasks.matching { task ->
         task.name.startsWith("generateResourceAccessorsFor") ||
                 task.name.startsWith("generateActualResourceCollectorsFor") ||
                 task.name.startsWith("generateExpectResourceCollectorsFor") ||
                 task.name.startsWith("generateComposeResClass") ||
                 task.name == "generateOhosRendererBackendEntryPoint"
     }
-    target.tasks.matching { it.name.startsWith("compileKotlinOhos") }.configureEach {
+    this.tasks.matching { it.name.startsWith("compileKotlinOhos") }.configureEach {
         dependsOn(resourceGenerationTasks)
     }
 
@@ -62,12 +62,12 @@ private fun registerPublishBinariesToHarmonyAppTask(
         }
     }
 
-    val composeResourcePackagesProvider = target.provider {
-        val localProjectDirs = target.collectTransitiveLocalProjectDirs()
-        target.collectComposeResourcePackageMap(localProjectDirs)
+    val composeResourcePackagesProvider = this.provider {
+        val localProjectDirs = this.collectTransitiveLocalProjectDirs()
+        this.collectComposeResourcePackageMap(localProjectDirs)
     }
 
-    target.tasks.register<PublishBinariesToHarmonyAppTask>("publish${capBuildType}BinariesToHarmonyApp") {
+    this.tasks.register<PublishBinariesToHarmonyAppTask>("publish${capBuildType}BinariesToHarmonyApp") {
         group = "kmp module sync: ohos-target"
 
         dependsOn(
@@ -78,13 +78,13 @@ private fun registerPublishBinariesToHarmonyAppTask(
             "generateExpectResourceCollectorsForCommonMain",
             "generateOhosRendererBackendEntryPoint"
         )
-        dependsOn(target.tasks.matching {
+        dependsOn(tasks.matching {
             it.name.startsWith("generateResourceAccessorsForOhos") ||
                     it.name.startsWith("generateActualResourceCollectorsForOhos")
         })
         dependsOn(linkTasks)
 
-        this.projectDirectory.set(target.layout.projectDirectory)
+        this.projectDirectory.set(layout.projectDirectory)
         this.harmonyAppProjectPath.set(harmonyAppProjectPath)
         this.buildType.set(buildType)
         this.composeResourcePackages.set(composeResourcePackagesProvider)

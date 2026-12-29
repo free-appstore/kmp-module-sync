@@ -95,7 +95,7 @@ internal val HARMONY_APP_PROJECT_PATH_NOT_EXISTS = localizedText<String, Unit> {
     chinese {
         message { harmonyAppProjectPath ->
             """
-            moduleSyncOhosTarget.harmonyAppProjectPath 不存在：$harmonyAppProjectPath
+            moduleSyncOhosTarget.harmonyApp.projectPath 不存在：$harmonyAppProjectPath
     
             允许使用 绝对路径 和 相对路径
             """.trimIndent()
@@ -104,7 +104,7 @@ internal val HARMONY_APP_PROJECT_PATH_NOT_EXISTS = localizedText<String, Unit> {
     english {
         message { sourceProjectPath ->
             """
-            moduleSyncOhosTarget.harmonyAppProjectPath does not exist: $sourceProjectPath
+            moduleSyncOhosTarget.harmonyApp.projectPath does not exist: $sourceProjectPath
     
             Allow the use of absolute paths and relative paths
             """.trimIndent()
@@ -116,9 +116,9 @@ internal val PLUGIN_NOT_APPLIED = localizedText<String, Unit> {
     chinese {
         message { pluginId ->
             """
-            ohos-target 插件依赖 "$pluginId" 插件，但当前项目未应用。
+            ohos-target 插件依赖 "$pluginId" 插件，但当前项目未应用
             
-            请使用 CPF-KMP-CMP 开源社区提供的 "$pluginId" 插件，从而获取 ohos 目标支持。
+            请使用 CPF-KMP-CMP 开源社区提供的 "$pluginId" 插件，从而获取 ohos 目标支持
     
             请在 build.gradle.kts 的 plugins {} 中添加：
     
@@ -149,9 +149,9 @@ internal val OHOS_TARGET_NOT_FOUND = localizedText<String, Unit> {
     chinese {
         message { pluginId ->
             """
-            当前项目使用了 "$pluginId" 插件，但未找到 ohos 目标（ohosArm64 / ohosX64）。
+            当前项目使用了 "$pluginId" 插件，但未找到 ohos 目标 (ohosArm64 / ohosX64)
     
-            请确认使用的是 CPF-KMP-CMP 开源社区提供的 "$pluginId" 适配版，并在 kotlin {} 中声明 ohos 目标。
+            请确认使用的是 CPF-KMP-CMP 开源社区提供的 "$pluginId" 适配版，并在 kotlin {} 中声明 ohos 目标
             
             kotlin {
                 ohosArm64() // 支持 arm64 电脑的模拟器和真机
@@ -235,94 +235,6 @@ internal val OHOS_PLUGIN_TARGET_FORBIDDEN = localizedText<List<KotlinTarget>, Li
         }
         resolutions { forbiddenTargets ->
             listOf("Remove kotlin targets: ${forbiddenTargets.joinToString { "${it.name}()" }}")
-        }
-    }
-}
-
-internal val DEF_FILE_BLANK = localizedText {
-    chinese {
-        message { "moduleSyncOhosTarget.cinterop.defFile 不允许为空或空字符串" }
-    }
-    english {
-        message { "moduleSyncOhosTarget.cinterop.defFile is not empty or blank" }
-    }
-}
-
-internal val INCLUDE_DIR_BLANK = localizedText {
-    chinese {
-        message { "moduleSyncOhosTarget.cinterop.includeDir 不允许为空或空字符串" }
-    }
-    english {
-        message { "moduleSyncOhosTarget.cinterop.includeDir is not empty or blank" }
-    }
-}
-
-internal val CINTEROP_DIR_NOT_EXIST = localizedText<String, Unit> {
-    chinese {
-        message { cinteropPath ->
-            "你开启了 cinterop 但是目录 $cinteropPath 不存在"
-        }
-    }
-    english {
-        message { cinteropPath ->
-            "You have enabled cinterop, but the directory $cinteropPath does not exist."
-        }
-    }
-}
-
-internal val DEF_FILE_NOT_EXIST = localizedText<String, Unit> {
-    chinese {
-        message { defFilePath ->
-            "$defFilePath 文件不存在"
-        }
-    }
-    english {
-        message { defFilePath ->
-            "The $defFilePath file does not exist"
-        }
-    }
-}
-
-internal val INCLUDE_DIR_NOT_EXIST = localizedText<String, Unit> {
-    chinese {
-        message { includeDirPath ->
-            "$includeDirPath 目录不存在"
-        }
-    }
-    english {
-        message { includeDirPath ->
-            "The $includeDirPath directory does not exist"
-        }
-    }
-}
-
-internal val CINTEROP_NOT_ENABLED_WARNING = localizedText<String, Unit> {
-    chinese {
-        message { cinteropDirPath ->
-            """
-            检测到 cinterop 目录 $cinteropDirPath，但 moduleSyncOhosTarget.cinterop.enabled 未启用
-            请在 build.gradle.kts 中配置：
-
-            moduleSyncOhosTarget {
-                cinterop {
-                    enabled.set(true)
-                }
-            }
-            """.trimIndent()
-        }
-    }
-    english {
-        message { cinteropDirPath ->
-            """
-            cinterop directory $cinteropDirPath detected, but moduleSyncOhosTarget.cinterop.enabled is not enabled
-            Please configure in build.gradle.kts:
-    
-            moduleSyncOhosTarget {
-                cinterop {
-                    enabled.set(true)
-                }
-            }
-        """.trimIndent()
         }
     }
 }

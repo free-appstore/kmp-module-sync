@@ -1,11 +1,11 @@
 package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
-import com.intellij.icons.AllIcons
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.ui.tree.TreeUtil
+import io.github.free_appstore.kmp_module_sync.idea.icons.PluginIcons
 import javax.swing.tree.TreeModel
 import javax.swing.tree.TreePath
 
@@ -17,7 +17,7 @@ internal class ModuleExpandSelectedAction(
 ) : DumbAwareAction() {
 
     init {
-        templatePresentation.icon = AllIcons.Actions.Expandall
+        templatePresentation.icon = PluginIcons.Expandall
         templatePresentation.text = "展开选中"
         templatePresentation.description = "展开选中节点下面的全部内容"
     }
@@ -41,7 +41,7 @@ internal class ModuleCollapseSelectedAction(
 ) : DumbAwareAction() {
 
     init {
-        templatePresentation.icon = AllIcons.Actions.Collapseall
+        templatePresentation.icon = PluginIcons.Collapseall
         templatePresentation.text = "折叠选中"
         templatePresentation.description = "折叠选中节点下面的全部内容"
     }

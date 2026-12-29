@@ -1,8 +1,8 @@
 package io.github.free_appstore.kmp_module_sync.idea.wizard
 
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -54,15 +54,26 @@ class VersionCatalogPrunerTest {
 
             val harmonyCatalog = """
                 [versions]
+                ohos = "1.0.0"
                 unused-ohos-version = "9.9.9"
                 [libraries]
+                compose-multiplatform-export = { module = "com.example:export", version.ref = "ohos" }
                 unused-ohos-lib = { module = "com.example:unused", version.ref = "unused-ohos-version" }
+                [plugins]
+                ohosTarget = { id = "io.github.free-appstore.kmp-module-sync.ohos-target", version.ref = "ohos" }
             """.trimIndent()
             write(root, "harmony-app/gradle/libs.versions.toml", harmonyCatalog)
             write(
                 root,
                 "harmony-app/build.gradle.kts",
-                "dependencies { implementation(libs.unused.lib) }\n"
+                """
+                plugins {
+                    alias(libs.plugins.ohosTarget)
+                }
+                dependencies {
+                    implementation(libs.compose.multiplatform.export)
+                }
+                """.trimIndent()
             )
 
             VersionCatalogPruner.prune(root)
@@ -81,7 +92,12 @@ class VersionCatalogPrunerTest {
             assertFalse(hasEntry(pruned, "unused-bundle"))
             assertFalse(hasEntry(pruned, "unused-plugin"))
 
-            assertTrue(read(root.resolve("harmony-app/gradle/libs.versions.toml")) == harmonyCatalog)
+            val prunedHarmony = read(root.resolve("harmony-app/gradle/libs.versions.toml"))
+            assertTrue(hasEntry(prunedHarmony, "ohos"))
+            assertTrue(hasEntry(prunedHarmony, "compose-multiplatform-export"))
+            assertTrue(hasEntry(prunedHarmony, "ohosTarget"))
+            assertFalse(hasEntry(prunedHarmony, "unused-ohos-version"))
+            assertFalse(hasEntry(prunedHarmony, "unused-ohos-lib"))
         } finally {
             deleteRecursively(root)
         }

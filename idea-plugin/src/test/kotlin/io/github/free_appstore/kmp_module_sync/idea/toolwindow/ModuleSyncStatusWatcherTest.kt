@@ -83,10 +83,66 @@ class ModuleSyncStatusWatcherTest : BasePlatformTestCase() {
                 watched
             )
         )
+        assertTrue(
+            ModuleSyncStatusWatcher.isRelevantPathChange(
+                Path.of("/tmp/project/source/src/nativeMain/kotlin/A.kt"),
+                watched
+            )
+        )
+        assertTrue(
+            ModuleSyncStatusWatcher.isRelevantPathChange(
+                Path.of("/tmp/project/source/src/nativeTest/kotlin/ATest.kt"),
+                watched
+            )
+        )
+        assertTrue(
+            ModuleSyncStatusWatcher.isRelevantPathChange(
+                Path.of("/tmp/project/target/build/generated/kmpModuleSync/src/nativeMain/kotlin/A.kt"),
+                watched
+            )
+        )
         assertFalse(
             ModuleSyncStatusWatcher.isRelevantPathChange(
                 Path.of("/tmp/project/target/build/classes/kotlin/main/A.class"),
                 watched
+            )
+        )
+    }
+
+    fun testModuleConfigPathAndDirectoryFiltering() {
+        assertTrue(
+            ModuleSyncStatusWatcher.isModuleConfigPath(
+                Path.of("/tmp/project/kmp-app/shared/build.gradle.kts")
+            )
+        )
+        assertTrue(
+            ModuleSyncStatusWatcher.isModuleConfigPath(
+                Path.of("/tmp/project/gradle/libs.versions.toml")
+            )
+        )
+        assertFalse(
+            ModuleSyncStatusWatcher.isModuleConfigPath(
+                Path.of("/tmp/project/kmp-app/shared/src/commonMain/kotlin/A.kt")
+            )
+        )
+
+        val projectBase = "/tmp/build/project"
+        assertTrue(
+            ModuleSyncStatusWatcher.isRelevantDirectoryPath(
+                Path.of("/tmp/build/project/new-module"),
+                projectBase
+            )
+        )
+        assertFalse(
+            ModuleSyncStatusWatcher.isRelevantDirectoryPath(
+                Path.of("/tmp/build/project/new-module/build"),
+                projectBase
+            )
+        )
+        assertFalse(
+            ModuleSyncStatusWatcher.isRelevantDirectoryPath(
+                Path.of("/tmp/build/project/kmp-app/shared/src"),
+                projectBase
             )
         )
     }

@@ -28,6 +28,17 @@ internal data class GradlePluginInfo(
 )
 
 /**
+ * 本地 project 依赖的模块信息。
+ *
+ * [moduleName] 为完整的模块路径（例如 `kmp-app/core`、`harmony-app/core-bridge`），
+ * [directoryPath] 为该模块对应的本地目录路径。
+ */
+internal data class LocalModuleDependency(
+    val moduleName: String,
+    val directoryPath: String
+)
+
+/**
  * 应用了同步插件的模块信息。
  */
 internal data class SyncModule(
@@ -36,15 +47,22 @@ internal data class SyncModule(
     val plugins: List<SyncGradlePlugin>,
     val dependencies: List<CatalogDependency>,
     val testDependencies: List<CatalogDependency> = emptyList(),
+    val nativeMainDependencies: List<CatalogDependency> = emptyList(),
+    val nativeTestDependencies: List<CatalogDependency> = emptyList(),
+    val localDependencies: List<LocalModuleDependency> = emptyList(),
+    val localTestDependencies: List<LocalModuleDependency> = emptyList(),
+    val localNativeMainDependencies: List<LocalModuleDependency> = emptyList(),
+    val localNativeTestDependencies: List<LocalModuleDependency> = emptyList(),
     val gradlePlugins: List<GradlePluginInfo> = emptyList(),
     val targetProjectPath: String? = null,
     val sourceProjectPath: String? = null,
     val harmonyAppEnabled: Boolean = false,
-    val cinteropEnabled: Boolean = false
+    val cinteropEnabled: Boolean = false,
+    val hasCommonTest: Boolean = false
 )
 
 /**
- * 扫描项目中的同步模块并解析其 commonMain 依赖。
+ * 扫描项目中的同步模块并解析其 commonMain / commonTest / nativeMain / nativeTest 依赖。
  */
 internal object SyncModuleScanner {
 
@@ -70,6 +88,15 @@ internal object SyncModuleScanner {
         """\b(?:implementation|api|compileOnly|runtimeOnly|compileOnlyApi|export)\s*\(\s*([^)\n]+?)\s*\)"""
     )
     private val QUOTED_STRING = Regex("""["']([^"']+)["']""")
+    private val PROJECT_DEPENDENCY_CALL = Regex(
+        """\bproject\s*\(\s*(?:path\s*=\s*)?["']([^"']+)["']"""
+    )
+    private val INCLUDE_CALL = Regex("""\binclude\s*\(([^)]*)\)""")
+    private val CINTEROP_CALL = Regex("""\bcinterop\s*[{(]""")
+    private val CINTEROP_DOTTED_CALL = Regex(
+        """\bmoduleSyncOhosTarget\s*\.\s*cinterop\s*[{(]"""
+    )
+    private val INCLUDE_STATEMENT = Regex("""(?m)^\s*include\s+(.+)$""")
 
     /**
      * 扫描当前项目，返回应用了同步插件的模块列表。
@@ -87,33 +114,65 @@ internal object SyncModuleScanner {
             }
             true
         })
+        val catalogCache = mutableMapOf<String, VersionCatalog>()
+        val localDependencyResolverCache = mutableMapOf<String, LocalDependencyResolver>()
         buildFiles.sortedBy { it.path }
-            .mapNotNull { buildFile -> parseModule(projectDirectory, buildFile) }
+            .mapNotNull { buildFile ->
+                parseModule(projectDirectory, buildFile, catalogCache, localDependencyResolverCache)
+            }
     }
 
-    private fun parseModule(projectDirectory: VirtualFile, buildFile: VirtualFile): SyncModule? {
-        val buildText = runCatching { VfsUtilCore.loadText(buildFile) }.getOrNull() ?: return null
+    private fun parseModule(
+        projectDirectory: VirtualFile,
+        buildFile: VirtualFile,
+        catalogCache: MutableMap<String, VersionCatalog>,
+        localDependencyResolverCache: MutableMap<String, LocalDependencyResolver>
+    ): SyncModule? {
+        val buildText = loadFileText(buildFile) ?: return null
         val pluginsBlock = findTopLevelBlock(buildText, "plugins")
         val moduleDirectory = buildFile.parent ?: return null
         val catalog = findVersionCatalog(projectDirectory, moduleDirectory)
-            ?.let { VersionCatalog.parse(it) }
+            ?.let { catalogFile ->
+                catalogCache.getOrPut(catalogFile.path) { VersionCatalog.parse(catalogFile) }
+            }
             ?: VersionCatalog.EMPTY
         val plugins = detectAppliedPlugins(pluginsBlock, catalog)
         if (plugins.isEmpty()) return null
         val relativePath = VfsUtilCore.getRelativePath(moduleDirectory, projectDirectory, '/')
             ?.takeIf { it.isNotBlank() }
             ?: moduleDirectory.name
-        val dependencies = parseSourceSetDependencies(
+        val localDependencyResolver = getLocalDependencyResolver(
+            projectDirectory,
+            moduleDirectory,
+            localDependencyResolverCache
+        )
+        val commonMainSourceSetDependencies = parseSourceSetDependencies(
             buildText,
             buildFile.path,
             "commonMain",
-            catalog
+            catalog,
+            localDependencyResolver
         )
-        val testDependencies = parseSourceSetDependencies(
+        val commonTestSourceSetDependencies = parseSourceSetDependencies(
             buildText,
             buildFile.path,
             "commonTest",
-            catalog
+            catalog,
+            localDependencyResolver
+        )
+        val nativeMainSourceSetDependencies = parseSourceSetDependencies(
+            buildText,
+            buildFile.path,
+            "nativeMain",
+            catalog,
+            localDependencyResolver
+        )
+        val nativeTestSourceSetDependencies = parseSourceSetDependencies(
+            buildText,
+            buildFile.path,
+            "nativeTest",
+            catalog,
+            localDependencyResolver
         )
         val gradlePlugins = parseGradlePlugins(pluginsBlock, buildText, buildFile.path, catalog)
         val targetProjectPath = findTopLevelBlock(buildText, "moduleSyncSource")
@@ -125,18 +184,26 @@ internal object SyncModuleScanner {
             extractHarmonyAppEnabled(ohosTargetBlockText, buildText)
         val cinteropEnabled = isOhosTarget &&
             extractCinteropEnabled(ohosTargetBlockText, buildText)
+        val hasCommonTest = moduleDirectory.findFileByRelativePath("src/commonTest")?.isDirectory == true
         val directoryPath = Paths.get(moduleDirectory.path).toAbsolutePath().normalize().toString()
         return SyncModule(
             relativePath = relativePath,
             directoryPath = directoryPath,
             plugins = plugins,
-            dependencies = dependencies,
-            testDependencies = testDependencies,
+            dependencies = commonMainSourceSetDependencies.catalogDependencies,
+            testDependencies = commonTestSourceSetDependencies.catalogDependencies,
+            nativeMainDependencies = nativeMainSourceSetDependencies.catalogDependencies,
+            nativeTestDependencies = nativeTestSourceSetDependencies.catalogDependencies,
+            localDependencies = commonMainSourceSetDependencies.localDependencies,
+            localTestDependencies = commonTestSourceSetDependencies.localDependencies,
+            localNativeMainDependencies = nativeMainSourceSetDependencies.localDependencies,
+            localNativeTestDependencies = nativeTestSourceSetDependencies.localDependencies,
             gradlePlugins = gradlePlugins,
             targetProjectPath = targetProjectPath,
             sourceProjectPath = sourceProjectPath,
             harmonyAppEnabled = harmonyAppEnabled,
-            cinteropEnabled = cinteropEnabled
+            cinteropEnabled = cinteropEnabled,
+            hasCommonTest = hasCommonTest
         )
     }
 
@@ -149,12 +216,19 @@ internal object SyncModuleScanner {
     ): Boolean = extractNestedEnabled(ohosTargetBlockText, buildText, "harmonyApp")
 
     /**
-     * 判断 `moduleSyncOhosTarget.cinterop.enabled` 是否为 true。
+     * 判断是否调用了 `moduleSyncOhosTarget.cinterop {}`。
+     *
+     * 支持 `moduleSyncOhosTarget { cinterop { ... } }` 以及
+     * `moduleSyncOhosTarget.cinterop { ... }` 两种写法。
      */
     internal fun extractCinteropEnabled(
         ohosTargetBlockText: String?,
         buildText: String
-    ): Boolean = extractNestedEnabled(ohosTargetBlockText, buildText, "cinterop")
+    ): Boolean {
+        val blockText = ohosTargetBlockText.orEmpty()
+        return CINTEROP_CALL.containsMatchIn(blockText) ||
+            CINTEROP_DOTTED_CALL.containsMatchIn(buildText)
+    }
 
     /**
      * 判断 `moduleSyncOhosTarget.<featureName>.enabled` 是否为 true。
@@ -394,16 +468,115 @@ internal object SyncModuleScanner {
         buildText: String,
         buildFilePath: String,
         sourceSetName: String,
-        catalog: VersionCatalog
-    ): List<CatalogDependency> {
-        return extractSourceSetDependencyBlocks(buildText, sourceSetName).flatMap { block ->
-            DEPENDENCY_CALL.findAll(block.text).flatMap { match ->
-                val line = lineNumberAt(buildText, block.startOffset + match.range.first)
-                val buildLocation = SourceLocation(buildFilePath, line)
-                resolveDependencyArgument(match.groupValues[1], catalog, buildLocation)
+        catalog: VersionCatalog,
+        localDependencyResolver: LocalDependencyResolver?
+    ): SourceSetDependencies {
+        val catalogDependencies = mutableListOf<CatalogDependency>()
+        val localDependencies = mutableListOf<LocalModuleDependency>()
+        extractSourceSetDependencyBlocks(buildText, sourceSetName).forEach { block ->
+            DEPENDENCY_CALL.findAll(block.text).forEach { match ->
+                val argument = match.groupValues[1]
+                val localDependency = resolveLocalDependencyArgument(argument, localDependencyResolver)
+                if (localDependency != null) {
+                    localDependencies.add(localDependency)
+                } else {
+                    val line = lineNumberAt(buildText, block.startOffset + match.range.first)
+                    val buildLocation = SourceLocation(buildFilePath, line)
+                    catalogDependencies.addAll(
+                        resolveDependencyArgument(argument, catalog, buildLocation)
+                    )
+                }
             }
         }
+        return SourceSetDependencies(catalogDependencies, localDependencies)
     }
+
+    private fun resolveLocalDependencyArgument(
+        argument: String,
+        resolver: LocalDependencyResolver?
+    ): LocalModuleDependency? {
+        if (resolver == null) return null
+        val expression = argument.trim().removeSuffix(".get()").trim()
+        PROJECT_DEPENDENCY_CALL.find(expression)?.let { match ->
+            return resolver.resolveProjectPath(match.groupValues[1])
+        }
+        if (expression.startsWith("projects.")) {
+            return resolver.resolveAccessor(expression.removePrefix("projects."))
+        }
+        return null
+    }
+
+    private fun getLocalDependencyResolver(
+        projectDirectory: VirtualFile,
+        moduleDirectory: VirtualFile,
+        cache: MutableMap<String, LocalDependencyResolver>
+    ): LocalDependencyResolver {
+        val buildRoot = findGradleBuildRoot(moduleDirectory, projectDirectory)
+        return cache.getOrPut(buildRoot.path) {
+            val settingsFile = buildRoot.findChild("settings.gradle.kts")?.takeIf { !it.isDirectory }
+                ?: buildRoot.findChild("settings.gradle")?.takeIf { !it.isDirectory }
+            val projectPaths = settingsFile
+                ?.let { loadFileText(it) }
+                ?.let { parseIncludedProjectPaths(it) }
+                .orEmpty()
+            LocalDependencyResolver(
+                workspaceRootPath = projectDirectory.path,
+                buildRootPath = buildRoot.path,
+                projectPathByAccessor = projectPaths.associateBy {
+                    projectPathToAccessorSegments(it)
+                }
+            )
+        }
+    }
+
+    private fun findGradleBuildRoot(moduleDirectory: VirtualFile, projectDirectory: VirtualFile): VirtualFile {
+        var current: VirtualFile? = moduleDirectory
+        while (current != null) {
+            if (current.findChild("settings.gradle.kts")?.isDirectory == false ||
+                current.findChild("settings.gradle")?.isDirectory == false
+            ) {
+                return current
+            }
+            if (current == projectDirectory) break
+            current = current.parent
+        }
+        return projectDirectory
+    }
+
+    private fun parseIncludedProjectPaths(settingsText: String): List<String> {
+        val result = mutableListOf<String>()
+        INCLUDE_CALL.findAll(settingsText).forEach { match ->
+            QUOTED_STRING.findAll(match.groupValues[1]).forEach { stringMatch ->
+                result.add(stringMatch.groupValues[1])
+            }
+        }
+        INCLUDE_STATEMENT.findAll(settingsText).forEach { match ->
+            QUOTED_STRING.findAll(match.groupValues[1]).forEach { stringMatch ->
+                result.add(stringMatch.groupValues[1])
+            }
+        }
+        return result.distinct()
+    }
+
+    private fun projectPathToAccessorSegments(projectPath: String): List<String> =
+        projectPath.split(':')
+            .filter { it.isNotBlank() }
+            .map { segment ->
+                val parts = segment.split('-', '_')
+                parts.first() + parts.drop(1).joinToString("") { part ->
+                    part.replaceFirstChar { char -> char.uppercaseChar() }
+                }
+            }
+
+    private fun accessorSegmentsToProjectPath(segments: List<String>): String =
+        ":" + segments.joinToString(":") { segment ->
+            buildString {
+                segment.forEachIndexed { index, char ->
+                    if (char.isUpperCase() && index > 0) append('-')
+                    append(char.lowercaseChar())
+                }
+            }
+        }
 
     private fun extractSourceSetDependencyBlocks(
         buildText: String,
@@ -491,6 +664,50 @@ internal object SyncModuleScanner {
             if (text[index] == '\n') line++
         }
         return line
+    }
+
+    private data class SourceSetDependencies(
+        val catalogDependencies: List<CatalogDependency>,
+        val localDependencies: List<LocalModuleDependency>
+    )
+
+    private data class LocalDependencyResolver(
+        val workspaceRootPath: String,
+        val buildRootPath: String,
+        val projectPathByAccessor: Map<List<String>, String>
+    ) {
+
+        fun resolveProjectPath(projectPath: String): LocalModuleDependency {
+            val normalizedProjectPath = if (projectPath.startsWith(":")) projectPath else ":$projectPath"
+            val relativeSegments = normalizedProjectPath
+                .removePrefix(":")
+                .split(':')
+                .filter { it.isNotBlank() }
+            val directory = Paths.get(
+                buildRootPath,
+                *relativeSegments.toTypedArray()
+            ).toAbsolutePath().normalize()
+            val workspaceRelativePath = runCatching {
+                Paths.get(workspaceRootPath).toAbsolutePath().normalize()
+                    .relativize(directory)
+                    .toString()
+                    .replace('\\', '/')
+            }.getOrNull()
+            val moduleName = workspaceRelativePath
+                ?.takeIf { it.isNotBlank() }
+                ?: relativeSegments.joinToString("/")
+            return LocalModuleDependency(
+                moduleName = moduleName,
+                directoryPath = directory.toString()
+            )
+        }
+
+        fun resolveAccessor(accessor: String): LocalModuleDependency {
+            val segments = accessor.split('.').filter { it.isNotBlank() }
+            val projectPath = projectPathByAccessor[segments]
+                ?: accessorSegmentsToProjectPath(segments)
+            return resolveProjectPath(projectPath)
+        }
     }
 
     private data class TextBlock(

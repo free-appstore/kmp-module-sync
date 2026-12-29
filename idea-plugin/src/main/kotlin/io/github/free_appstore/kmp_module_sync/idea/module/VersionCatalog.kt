@@ -1,7 +1,21 @@
 package io.github.free_appstore.kmp_module_sync.idea.module
 
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.vfs.VfsUtilCore
 import com.intellij.openapi.vfs.VirtualFile
+
+/**
+ * 读取文件文本内容，如果文件在编辑器中有未保存修改则优先使用编辑器中的内容。
+ */
+internal fun loadFileText(virtualFile: VirtualFile): String? = runCatching {
+    val documentManager = FileDocumentManager.getInstance()
+    val document = documentManager.getCachedDocument(virtualFile)
+    if (document != null && documentManager.isDocumentUnsaved(document)) {
+        document.text
+    } else {
+        VfsUtilCore.loadText(virtualFile)
+    }
+}.getOrNull()
 
 /**
  * 依赖声明在源码文件中的位置，line 从 1 开始。
@@ -96,7 +110,7 @@ internal class VersionCatalog private constructor(
          * 从版本目录文件中解析版本目录信息。
          */
         fun parse(catalogFile: VirtualFile): VersionCatalog {
-            val text = runCatching { VfsUtilCore.loadText(catalogFile) }.getOrNull() ?: return EMPTY
+            val text = loadFileText(catalogFile) ?: return EMPTY
             return parse(text, catalogFile.path)
         }
 

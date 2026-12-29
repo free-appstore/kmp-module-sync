@@ -1,9 +1,9 @@
 package io.github.free_appstore.kmp_module_sync.idea.module
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 
 class SyncModuleScannerTest {
 
@@ -155,28 +155,42 @@ class SyncModuleScannerTest {
     }
 
     @Test
-    fun `detects cinterop enabled in nested block and dotted form`() {
+    fun `detects cinterop invocation in nested block and dotted form`() {
         val nestedBlock = """
             sourceProjectPath = "../../kmp-app/shared"
             cinterop {
-                enabled = true
-                packageName = "com.example.shared"
+                create("resource") {
+                    defFile("src/ohosMain/cinterop/resource.def")
+                }
             }
         """.trimIndent()
-        val dottedBlock = """
+        val emptyNestedBlock = """
+            sourceProjectPath = "../../kmp-app/shared"
+            cinterop {}
+        """.trimIndent()
+        val dottedBuildText = """
+            moduleSyncOhosTarget {
+                sourceProjectPath = "../../kmp-app/shared"
+            }
+            moduleSyncOhosTarget.cinterop {
+                create("resource") { }
+            }
+        """.trimIndent()
+        val enabledPropertyOnly = """
             sourceProjectPath = "../../kmp-app/shared"
             cinterop.enabled = true
         """.trimIndent()
-        val disabledBlock = """
+        val disabledPropertyInBlock = """
             cinterop {
                 enabled = false
-                packageName = "com.example.shared"
             }
         """.trimIndent()
 
         assertTrue(SyncModuleScanner.extractCinteropEnabled(nestedBlock, nestedBlock))
-        assertTrue(SyncModuleScanner.extractCinteropEnabled(dottedBlock, dottedBlock))
-        assertTrue(!SyncModuleScanner.extractCinteropEnabled(disabledBlock, disabledBlock))
+        assertTrue(SyncModuleScanner.extractCinteropEnabled(emptyNestedBlock, emptyNestedBlock))
+        assertTrue(SyncModuleScanner.extractCinteropEnabled(null, dottedBuildText))
+        assertTrue(!SyncModuleScanner.extractCinteropEnabled(enabledPropertyOnly, enabledPropertyOnly))
+        assertTrue(SyncModuleScanner.extractCinteropEnabled(disabledPropertyInBlock, disabledPropertyInBlock))
         assertTrue(!SyncModuleScanner.extractCinteropEnabled(null, nestedBlock))
     }
 

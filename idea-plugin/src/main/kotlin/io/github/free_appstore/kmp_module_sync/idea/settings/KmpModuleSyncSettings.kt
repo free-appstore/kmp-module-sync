@@ -18,6 +18,7 @@ class KmpModuleSyncSettings : PersistentStateComponent<KmpModuleSyncSettings.Sta
     class State {
         var projectLocation: String = DEFAULT_PROJECT_LOCATION
         var groupDependencies: Boolean = true
+        var hideEmptyGroups: Boolean = DEFAULT_HIDE_EMPTY_GROUPS
         var openRunWindowOnStart: Boolean = DEFAULT_OPEN_RUN_WINDOW_ON_START
         var defaultTemplateSource: String = DEFAULT_TEMPLATE_SOURCE
         var defaultDependencySource: String = DEFAULT_DEPENDENCY_SOURCE
@@ -30,6 +31,13 @@ class KmpModuleSyncSettings : PersistentStateComponent<KmpModuleSyncSettings.Sta
      */
     fun interface GroupDependenciesListener {
         fun groupDependenciesChanged(enabled: Boolean)
+    }
+
+    /**
+     * 工具窗口隐藏空分组设置变化监听器。
+     */
+    fun interface HideEmptyGroupsListener {
+        fun hideEmptyGroupsChanged(enabled: Boolean)
     }
 
     private var state = State()
@@ -48,6 +56,16 @@ class KmpModuleSyncSettings : PersistentStateComponent<KmpModuleSyncSettings.Sta
             ApplicationManager.getApplication()?.messageBus
                 ?.syncPublisher(GROUP_DEPENDENCIES_CHANGED)
                 ?.groupDependenciesChanged(value)
+        }
+
+    var hideEmptyGroups: Boolean
+        get() = state.hideEmptyGroups
+        set(value) {
+            if (state.hideEmptyGroups == value) return
+            state.hideEmptyGroups = value
+            ApplicationManager.getApplication()?.messageBus
+                ?.syncPublisher(HIDE_EMPTY_GROUPS_CHANGED)
+                ?.hideEmptyGroupsChanged(value)
         }
 
     var openRunWindowOnStart: Boolean
@@ -92,6 +110,7 @@ class KmpModuleSyncSettings : PersistentStateComponent<KmpModuleSyncSettings.Sta
 
     companion object {
         const val DEFAULT_PROJECT_LOCATION = "~/IdeaProjects"
+        const val DEFAULT_HIDE_EMPTY_GROUPS = false
         const val DEFAULT_OPEN_RUN_WINDOW_ON_START = false
         const val DEFAULT_TEMPLATE_SOURCE = "Github"
         const val DEFAULT_DEPENDENCY_SOURCE = "默认"
@@ -102,6 +121,11 @@ class KmpModuleSyncSettings : PersistentStateComponent<KmpModuleSyncSettings.Sta
         val GROUP_DEPENDENCIES_CHANGED: Topic<GroupDependenciesListener> = Topic.create(
             "KMP Module Sync group dependencies changed",
             GroupDependenciesListener::class.java
+        )
+
+        val HIDE_EMPTY_GROUPS_CHANGED: Topic<HideEmptyGroupsListener> = Topic.create(
+            "KMP Module Sync hide empty groups changed",
+            HideEmptyGroupsListener::class.java
         )
 
         fun getInstance(): KmpModuleSyncSettings =

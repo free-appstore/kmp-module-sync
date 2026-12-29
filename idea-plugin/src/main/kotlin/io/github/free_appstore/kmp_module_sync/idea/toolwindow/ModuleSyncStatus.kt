@@ -13,51 +13,57 @@ internal enum class ModuleSyncStatus(val label: String) {
 }
 
 /**
- * 判断 source 的 commonMain / commonTest 是否与目标模块的生成源集目录一致。
+ * 判断 source 的 Main / Test 源集是否与目标模块的生成源集目录一致。
  *
- * 模块项状态只根据 commonMain 判断，commonTest 状态单独用于右键菜单中的测试源集同步项。
+ * Main 状态同时检查 commonMain 与 nativeMain；Test 状态同时检查 commonTest 与 nativeTest。
+ * 模块项状态根据 Main 源集判断，Test 状态单独用于右键菜单中的测试源集同步项。
  */
 internal object ModuleSyncStatusEvaluator {
 
     private const val COMMON_MAIN = "commonMain"
     private const val COMMON_TEST = "commonTest"
+    private const val NATIVE_MAIN = "nativeMain"
+    private const val NATIVE_TEST = "nativeTest"
+
+    private val MAIN_SOURCE_SETS = listOf(COMMON_MAIN, NATIVE_MAIN)
+    private val TEST_SOURCE_SETS = listOf(COMMON_TEST, NATIVE_TEST)
 
     /**
-     * 模块项状态：仅根据 commonMain 判断。
+     * 模块项状态：根据 commonMain 与 nativeMain 判断。
      */
     fun evaluate(
         pair: SyncModulePair,
         unsavedContent: (Path) -> ByteArray? = { null }
     ): ModuleSyncStatus =
-        evaluate(pair.source?.directoryPath, pair.target?.directoryPath, COMMON_MAIN, unsavedContent)
+        evaluate(sourceDirectoryPath = pair.source?.directoryPath, targetDirectoryPath = pair.target?.directoryPath, sourceSetNames = MAIN_SOURCE_SETS, unsavedContent = unsavedContent)
 
     /**
-     * 测试源集状态：根据 commonTest 判断。
+     * 测试源集状态：根据 commonTest 与 nativeTest 判断。
      */
     fun evaluateTest(
         pair: SyncModulePair,
         unsavedContent: (Path) -> ByteArray? = { null }
     ): ModuleSyncStatus =
-        evaluate(pair.source?.directoryPath, pair.target?.directoryPath, COMMON_TEST, unsavedContent)
+        evaluate(sourceDirectoryPath = pair.source?.directoryPath, targetDirectoryPath = pair.target?.directoryPath, sourceSetNames = TEST_SOURCE_SETS, unsavedContent = unsavedContent)
 
     internal fun evaluate(
         sourceDirectoryPath: String?,
         targetDirectoryPath: String?,
         unsavedContent: (Path) -> ByteArray? = { null }
     ): ModuleSyncStatus =
-        evaluate(sourceDirectoryPath, targetDirectoryPath, COMMON_MAIN, unsavedContent)
+        evaluate(sourceDirectoryPath, targetDirectoryPath, MAIN_SOURCE_SETS, unsavedContent)
 
     internal fun evaluateTest(
         sourceDirectoryPath: String?,
         targetDirectoryPath: String?,
         unsavedContent: (Path) -> ByteArray? = { null }
     ): ModuleSyncStatus =
-        evaluate(sourceDirectoryPath, targetDirectoryPath, COMMON_TEST, unsavedContent)
+        evaluate(sourceDirectoryPath, targetDirectoryPath, TEST_SOURCE_SETS, unsavedContent)
 
     private fun evaluate(
         sourceDirectoryPath: String?,
         targetDirectoryPath: String?,
-        sourceSetName: String,
+        sourceSetNames: List<String>,
         unsavedContent: (Path) -> ByteArray?
     ): ModuleSyncStatus {
         if (sourceDirectoryPath == null || targetDirectoryPath == null) {
@@ -66,9 +72,12 @@ internal object ModuleSyncStatusEvaluator {
         val generatedRoot = TargetSourceSetNavigator
             .findExistingGeneratedDirectoryPath(targetDirectoryPath)
             ?: return ModuleSyncStatus.UNSYNCED
-        val sourceDir = Path.of(sourceDirectoryPath, "src", sourceSetName)
-        val targetDir = generatedRoot.resolve("src").resolve(sourceSetName)
-        return if (directoriesEqual(sourceDir, targetDir, unsavedContent)) {
+        return if (sourceSetNames.all { sourceSetName ->
+                val sourceDir = Path.of(sourceDirectoryPath, "src", sourceSetName)
+                val targetDir = generatedRoot.resolve("src").resolve(sourceSetName)
+                directoriesEqual(sourceDir, targetDir, unsavedContent)
+            }
+        ) {
             ModuleSyncStatus.SYNCED
         } else {
             ModuleSyncStatus.UNSYNCED
@@ -102,8 +111,12 @@ internal object ModuleSyncStatusEvaluator {
     private fun collectRegularFiles(root: Path): Map<String, Path> {
         if (!Files.isDirectory(root)) return emptyMap()
         val files = mutableListOf<Path>()
-        Files.walk(root).use { stream ->
-            stream.filter { Files.isRegularFile(it) }.forEach { files.add(it) }
+        try {
+            Files.walk(root).use { stream ->
+                stream.filter { Files.isRegularFile(it) }.forEach { files.add(it) }
+            }
+        } catch (exception: Exception) {
+            return emptyMap()
         }
         return files.associate { file ->
             root.relativize(file).toString().replace('\\', '/') to file

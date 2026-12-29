@@ -14,6 +14,7 @@ import io.github.free_appstore.kmp_module_sync.idea.wizard.TemplateOption
 class KmpModuleSyncConfigurable : BoundConfigurable("KMP Module Sync") {
 
     private var groupDependenciesCheckBox: JBCheckBox? = null
+    private var hideEmptyGroupsCheckBox: JBCheckBox? = null
     private var openRunWindowOnStartCheckBox: JBCheckBox? = null
     private var defaultTemplateSourceComboBox: ComboBox<String>? = null
     private var defaultDependencySourceComboBox: ComboBox<String>? = null
@@ -28,6 +29,13 @@ class KmpModuleSyncConfigurable : BoundConfigurable("KMP Module Sync") {
                         groupDependenciesCheckBox = this
                     }
                     .comment("开启后依赖项按 group 分类显示，关闭后合并显示 group:name")
+            }
+            row {
+                checkBox("隐藏空的组")
+                    .applyToComponent {
+                        hideEmptyGroupsCheckBox = this
+                    }
+                    .comment("开启后隐藏没有依赖项的空分组")
             }
             row {
                 checkBox("启动时打开运行窗口")
@@ -66,6 +74,7 @@ class KmpModuleSyncConfigurable : BoundConfigurable("KMP Module Sync") {
         onReset {
             val settings = KmpModuleSyncSettings.getInstance()
             groupDependenciesCheckBox?.isSelected = settings.groupDependencies
+            hideEmptyGroupsCheckBox?.isSelected = settings.hideEmptyGroups
             openRunWindowOnStartCheckBox?.isSelected = settings.openRunWindowOnStart
             defaultTemplateSourceComboBox?.selectedItem = settings.defaultTemplateSource
             defaultDependencySourceComboBox?.selectedItem = settings.defaultDependencySource
@@ -75,6 +84,8 @@ class KmpModuleSyncConfigurable : BoundConfigurable("KMP Module Sync") {
         onApply {
             val settings = KmpModuleSyncSettings.getInstance()
             settings.groupDependencies = groupDependenciesCheckBox?.isSelected ?: true
+            settings.hideEmptyGroups =
+                hideEmptyGroupsCheckBox?.isSelected ?: KmpModuleSyncSettings.DEFAULT_HIDE_EMPTY_GROUPS
             settings.openRunWindowOnStart =
                 openRunWindowOnStartCheckBox?.isSelected
                     ?: KmpModuleSyncSettings.DEFAULT_OPEN_RUN_WINDOW_ON_START
@@ -88,6 +99,8 @@ class KmpModuleSyncConfigurable : BoundConfigurable("KMP Module Sync") {
         onIsModified {
             val settings = KmpModuleSyncSettings.getInstance()
             (groupDependenciesCheckBox?.isSelected ?: true) != settings.groupDependencies ||
+                (hideEmptyGroupsCheckBox?.isSelected
+                    ?: KmpModuleSyncSettings.DEFAULT_HIDE_EMPTY_GROUPS) != settings.hideEmptyGroups ||
                 (openRunWindowOnStartCheckBox?.isSelected
                     ?: KmpModuleSyncSettings.DEFAULT_OPEN_RUN_WINDOW_ON_START) !=
                 settings.openRunWindowOnStart ||

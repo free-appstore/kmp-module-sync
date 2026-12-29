@@ -14,7 +14,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(libs.kotlin.multiplatform.gradle.plugin)
+
 }
 
 mavenPublishing {

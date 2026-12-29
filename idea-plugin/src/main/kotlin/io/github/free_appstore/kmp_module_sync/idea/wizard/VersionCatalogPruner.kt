@@ -5,13 +5,14 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 /**
- * 按项目实际引用裁剪根项目 gradle/libs.versions.toml 中未使用的依赖、插件和版本。
+ * 按项目实际引用裁剪 gradle/libs.versions.toml 中未使用的依赖、插件和版本。
  *
- * harmony-app 是独立的 ohos 项目，拥有自己的版本目录，不参与扫描和裁剪。
+ * 根项目与 harmony-app 各自拥有独立的版本目录，分别按各自目录内的引用进行裁剪。
  */
 internal object VersionCatalogPruner {
 
     private const val ROOT_CATALOG_PATH = "gradle/libs.versions.toml"
+    private const val HARMONY_APP_CATALOG_PATH = "harmony-app/gradle/libs.versions.toml"
     private const val HARMONY_APP_DIR = "harmony-app"
     private val TARGET_SECTIONS = setOf("versions", "libraries", "bundles", "plugins")
     private val SCANNED_EXTENSIONS = setOf("kts", "gradle", "kt")
@@ -42,10 +43,27 @@ internal object VersionCatalogPruner {
     }
 
     fun prune(root: Path) {
-        val catalogFile = root.resolve(ROOT_CATALOG_PATH)
+        pruneCatalog(
+            catalogFile = root.resolve(ROOT_CATALOG_PATH),
+            scanRoot = root,
+            skipTopLevelDir = HARMONY_APP_DIR
+        )
+        pruneCatalog(
+            catalogFile = root.resolve(HARMONY_APP_CATALOG_PATH),
+            scanRoot = root.resolve(HARMONY_APP_DIR),
+            skipTopLevelDir = null
+        )
+    }
+
+    private fun pruneCatalog(
+        catalogFile: Path,
+        scanRoot: Path,
+        skipTopLevelDir: String?
+    ) {
         if (!Files.isRegularFile(catalogFile)) return
         val original = String(Files.readAllBytes(catalogFile), StandardCharsets.UTF_8)
-        val updated = pruneCatalogText(original, collectReferences(root))
+        val references = collectReferences(scanRoot, catalogFile, skipTopLevelDir)
+        val updated = pruneCatalogText(original, references)
         if (updated != original) {
             Files.write(catalogFile, updated.toByteArray(StandardCharsets.UTF_8))
         }
@@ -177,20 +195,29 @@ internal object VersionCatalogPruner {
         return stripped.substring(1, stripped.length - 1).trim()
     }
 
-    private fun collectReferences(root: Path): References {
+    private fun collectReferences(
+        root: Path,
+        catalogFile: Path,
+        skipTopLevelDir: String?
+    ): References {
         val references = References()
         if (!Files.isDirectory(root)) return references
-        Files.walk(root).use { stream ->
+        val normalizedRoot = root.toAbsolutePath().normalize()
+        val normalizedCatalog = catalogFile.toAbsolutePath().normalize()
+        Files.walk(normalizedRoot).use { stream ->
             stream.filter { Files.isRegularFile(it) }.forEach { file ->
-                val relative = root.relativize(file)
+                val normalizedFile = file.toAbsolutePath().normalize()
+                if (normalizedFile == normalizedCatalog) return@forEach
+                val relative = normalizedRoot.relativize(normalizedFile)
                 if (relative.nameCount == 0) return@forEach
-                if (relative.first().toString() == HARMONY_APP_DIR) return@forEach
+                if (skipTopLevelDir != null && relative.first().toString() == skipTopLevelDir) {
+                    return@forEach
+                }
                 if (relative.any { it.toString() in EXCLUDED_DIRS }) return@forEach
-                if (relative.toString() == ROOT_CATALOG_PATH) return@forEach
-                val extension = file.fileName.toString().substringAfterLast('.', "")
+                val extension = normalizedFile.fileName.toString().substringAfterLast('.', "")
                 if (extension !in SCANNED_EXTENSIONS) return@forEach
                 val text = runCatching {
-                    String(Files.readAllBytes(file), StandardCharsets.UTF_8)
+                    String(Files.readAllBytes(normalizedFile), StandardCharsets.UTF_8)
                 }.getOrNull() ?: return@forEach
                 if (text.any { it == '\u0000' }) return@forEach
                 val sanitized = stripLineComments(text)

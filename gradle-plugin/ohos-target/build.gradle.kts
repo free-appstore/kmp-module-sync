@@ -19,7 +19,8 @@ gradlePlugin {
         create("kmpModuleSyncOhosTarget") {
             id = "io.github.free-appstore.kmp-module-sync.ohos-target"
             displayName = "KMP Module Sync Ohos Target Gradle Plugin"
-            implementationClass = "io.github.free_appstore.kmp_module_sync.ohos_target.gradle.plugin.OhosTargetGradlePlugin"
+            implementationClass =
+                "io.github.free_appstore.kmp_module_sync.ohos_target.gradle.plugin.OhosTargetGradlePlugin"
         }
     }
 }

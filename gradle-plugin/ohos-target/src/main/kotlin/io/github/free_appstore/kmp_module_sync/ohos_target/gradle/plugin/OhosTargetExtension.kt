@@ -1,14 +1,22 @@
 package io.github.free_appstore.kmp_module_sync.ohos_target.gradle.plugin
 
 import org.gradle.api.Action
+import org.gradle.api.NamedDomainObjectContainer
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.HasConfigurableValue
 import org.gradle.api.tasks.Nested
 import org.gradle.kotlin.dsl.newInstance
 import org.gradle.kotlin.dsl.property
+import org.jetbrains.kotlin.gradle.plugin.mpp.DefaultCInteropSettings
 import java.util.*
 import javax.inject.Inject
 
+@DslMarker
+@Target(AnnotationTarget.CLASS)
+@Retention(AnnotationRetention.BINARY)
+private annotation class OhosTargetExtensionExtensionDsl
+
+@OhosTargetExtensionExtensionDsl
 open class OhosTargetExtension @Inject constructor(
     objects: ObjectFactory
 ) {
@@ -24,18 +32,19 @@ open class OhosTargetExtension @Inject constructor(
     @get:Nested
     val harmonyApp = objects.newInstance<HarmonyAppConfig>()
 
-    @get:Nested
-    val cinterop = objects.newInstance<CInteropConfig>()
+    var cinterop: Action<NamedDomainObjectContainer<DefaultCInteropSettings>>? = null
+        private set
 
     fun harmonyApp(action: Action<HarmonyAppConfig>) {
         action.execute(harmonyApp)
     }
 
-    fun cinterop(action: Action<CInteropConfig>) {
-        action.execute(cinterop)
+    fun cinterop(action: Action<NamedDomainObjectContainer<DefaultCInteropSettings>>) {
+        this.cinterop = action
     }
 }
 
+@OhosTargetExtensionExtensionDsl
 open class HarmonyAppConfig @Inject constructor(
     objects: ObjectFactory
 ) {
@@ -46,22 +55,5 @@ open class HarmonyAppConfig @Inject constructor(
 
     val projectPath = objects.property<String>()
         .convention(null)
-        .apply(HasConfigurableValue::finalizeValueOnRead)
-}
-
-open class CInteropConfig @Inject constructor(
-    objects: ObjectFactory
-) {
-
-    val enabled = objects.property<Boolean>()
-        .convention(false)
-        .apply(HasConfigurableValue::finalizeValueOnRead)
-
-    val defFile = objects.property<String>()
-        .convention("resource.def")
-        .apply(HasConfigurableValue::finalizeValueOnRead)
-
-    val includeDir = objects.property<String>()
-        .convention("include")
         .apply(HasConfigurableValue::finalizeValueOnRead)
 }

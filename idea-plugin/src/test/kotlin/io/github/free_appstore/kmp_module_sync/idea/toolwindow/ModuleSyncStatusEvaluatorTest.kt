@@ -1,7 +1,7 @@
 package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Comparator
@@ -133,6 +133,87 @@ class ModuleSyncStatusEvaluatorTest {
             write(source, "src/commonMain/kotlin/A.kt", "package a\n")
             val generated = target.resolve("build/generated/kmpModuleSync")
             write(generated, "src/commonMain/kotlin/A.kt", "package a\n")
+            assertEquals(
+                ModuleSyncStatus.SYNCED,
+                ModuleSyncStatusEvaluator.evaluate(source.toString(), target.toString())
+            )
+        } finally {
+            deleteRecursively(root)
+        }
+    }
+
+
+    @Test
+    fun `main status checks both commonMain and nativeMain`() {
+        val root = Files.createTempDirectory("kmp-sync-native-main-status-")
+        try {
+            val source = root.resolve("source")
+            val target = root.resolve("target")
+            write(source, "src/commonMain/kotlin/A.kt", "package a\n")
+            write(source, "src/nativeMain/kotlin/Native.kt", "package a\n")
+            val generated = target.resolve("build/generated/kmpModuleSync")
+            write(generated, "src/commonMain/kotlin/A.kt", "package a\n")
+
+            assertEquals(
+                ModuleSyncStatus.UNSYNCED,
+                ModuleSyncStatusEvaluator.evaluate(source.toString(), target.toString())
+            )
+            assertEquals(
+                ModuleSyncStatus.SYNCED,
+                ModuleSyncStatusEvaluator.evaluateTest(source.toString(), target.toString())
+            )
+
+            write(generated, "src/nativeMain/kotlin/Native.kt", "package a\n")
+            assertEquals(
+                ModuleSyncStatus.SYNCED,
+                ModuleSyncStatusEvaluator.evaluate(source.toString(), target.toString())
+            )
+
+            write(source, "src/nativeMain/kotlin/Native.kt", "package b\n")
+            assertEquals(
+                ModuleSyncStatus.UNSYNCED,
+                ModuleSyncStatusEvaluator.evaluate(source.toString(), target.toString())
+            )
+            assertEquals(
+                ModuleSyncStatus.SYNCED,
+                ModuleSyncStatusEvaluator.evaluateTest(source.toString(), target.toString())
+            )
+        } finally {
+            deleteRecursively(root)
+        }
+    }
+
+    @Test
+    fun `test status checks both commonTest and nativeTest`() {
+        val root = Files.createTempDirectory("kmp-sync-native-test-status-")
+        try {
+            val source = root.resolve("source")
+            val target = root.resolve("target")
+            write(source, "src/commonTest/kotlin/ATest.kt", "class ATest\n")
+            write(source, "src/nativeTest/kotlin/NativeTest.kt", "class NativeTest\n")
+            val generated = target.resolve("build/generated/kmpModuleSync")
+            write(generated, "src/commonTest/kotlin/ATest.kt", "class ATest\n")
+
+            assertEquals(
+                ModuleSyncStatus.UNSYNCED,
+                ModuleSyncStatusEvaluator.evaluateTest(source.toString(), target.toString())
+            )
+            assertEquals(
+                ModuleSyncStatus.SYNCED,
+                ModuleSyncStatusEvaluator.evaluate(source.toString(), target.toString())
+            )
+
+            write(generated, "src/nativeTest/kotlin/NativeTest.kt", "class NativeTest\n")
+            assertEquals(
+                ModuleSyncStatus.SYNCED,
+                ModuleSyncStatusEvaluator.evaluateTest(source.toString(), target.toString())
+            )
+
+            write(source, "src/nativeTest/kotlin/NativeTest.kt", "class NativeTest2\n")
+            assertEquals(
+                ModuleSyncStatus.UNSYNCED,
+                ModuleSyncStatusEvaluator.evaluateTest(source.toString(), target.toString())
+            )
             assertEquals(
                 ModuleSyncStatus.SYNCED,
                 ModuleSyncStatusEvaluator.evaluate(source.toString(), target.toString())

@@ -1,11 +1,11 @@
 package io.github.free_appstore.kmp_module_sync.idea.wizard
 
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -93,8 +93,8 @@ class TemplateProjectGeneratorTest {
         assertTrue(hasCatalogEntry(catalog, "kotlinMultiplatform"))
         assertTrue(hasCatalogEntry(catalog, "source"))
         val harmonyCatalog = read(target.resolve("harmony-app/gradle/libs.versions.toml"))
-        assertTrue(hasCatalogEntry(harmonyCatalog, "unused-ohos-version"))
-        assertTrue(hasCatalogEntry(harmonyCatalog, "unused-ohos-lib"))
+        assertFalse(hasCatalogEntry(harmonyCatalog, "unused-ohos-version"))
+        assertFalse(hasCatalogEntry(harmonyCatalog, "unused-ohos-lib"))
 
         assertFalse(read(target.resolve("core/build.gradle.kts")).contains("commonTest"))
         val sharedBuild = read(target.resolve("kmp-app/shared/build.gradle.kts"))
@@ -242,8 +242,8 @@ class TemplateProjectGeneratorTest {
         assertFalse(hasCatalogEntry(catalog, "unused-plugin"))
         assertFalse(hasCatalogEntry(catalog, "compose-bundle"))
         val harmonyCatalog = read(target.resolve("harmony-app/gradle/libs.versions.toml"))
-        assertTrue(hasCatalogEntry(harmonyCatalog, "unused-ohos-version"))
-        assertTrue(hasCatalogEntry(harmonyCatalog, "unused-ohos-lib"))
+        assertFalse(hasCatalogEntry(harmonyCatalog, "unused-ohos-version"))
+        assertFalse(hasCatalogEntry(harmonyCatalog, "unused-ohos-lib"))
         assertNoPlaceholderLeft(target)
         assertBraceBalancedGradleFiles(target)
     }
@@ -477,13 +477,13 @@ class TemplateProjectGeneratorTest {
 
                 val prefix = "mask=$mask server=$serverFramework"
                 val settings = read(target.resolve("settings.gradle.kts"))
-                assertEquals(prefix, includeAndroid, settings.contains(":kmp-app:androidApp"))
-                assertEquals(prefix, includeDesktop, settings.contains(":kmp-app:desktopApp"))
-                assertEquals(prefix, includeWeb, settings.contains(":kmp-app:webApp"))
-                assertEquals(prefix, includeServer, settings.contains(":server"))
-                assertFalse(prefix, settings.contains("include(\":server\")"))
-                assertTrue(prefix, settings.contains(":kmp-app:shared"))
-                assertTrue(prefix, settings.contains(":core"))
+                assertEquals(includeAndroid, settings.contains(":kmp-app:androidApp"), prefix)
+                assertEquals(includeDesktop, settings.contains(":kmp-app:desktopApp"), prefix)
+                assertEquals(includeWeb, settings.contains(":kmp-app:webApp"), prefix)
+                assertEquals(includeServer, settings.contains(":server"), prefix)
+                assertFalse(settings.contains("include(\":server\")"), prefix)
+                assertTrue(settings.contains(":kmp-app:shared"), prefix)
+                assertTrue(settings.contains(":core"), prefix)
                 val selectedServer = if (springBoot) "server/spring-boot-app" else "server/ktor-app"
                 val unselectedServer = if (springBoot) "server/ktor-app" else "server/spring-boot-app"
                 val selectedServerInclude = if (springBoot) {
@@ -497,187 +497,131 @@ class TemplateProjectGeneratorTest {
                     "include(\":server:spring-boot-app\")"
                 }
                 if (includeServer) {
-                    assertTrue(prefix, settings.contains(selectedServerInclude))
-                    assertFalse(prefix, settings.contains(unselectedServerInclude))
-                    assertTrue(prefix, Files.isDirectory(target.resolve(selectedServer)))
-                    assertFalse(prefix, Files.exists(target.resolve(unselectedServer)))
-                    assertEquals(
-                        prefix,
-                        includeTests,
-                        Files.isDirectory(target.resolve(selectedServer).resolve("src/test"))
-                    )
+                    assertTrue(settings.contains(selectedServerInclude), prefix)
+                    assertFalse(settings.contains(unselectedServerInclude), prefix)
+                    assertTrue(Files.isDirectory(target.resolve(selectedServer)), prefix)
+                    assertFalse(Files.exists(target.resolve(unselectedServer)), prefix)
+                    assertEquals(includeTests, Files.isDirectory(target.resolve(selectedServer).resolve("src/test")), prefix)
                     val selectedServerBuild = read(target.resolve(selectedServer).resolve("build.gradle.kts"))
-                    assertEquals(prefix, includeTests, selectedServerBuild.contains("testImplementation"))
-                    assertEquals(prefix, includeTests && springBoot, selectedServerBuild.contains("testRuntimeOnly"))
+                    assertEquals(includeTests, selectedServerBuild.contains("testImplementation"), prefix)
+                    assertEquals(includeTests && springBoot, selectedServerBuild.contains("testRuntimeOnly"), prefix)
                     if (springBoot) {
-                        assertEquals(prefix, includeTests, selectedServerBuild.contains("withType<Test>"))
+                        assertEquals(includeTests, selectedServerBuild.contains("withType<Test>"), prefix)
                     }
                 } else {
-                    assertFalse(prefix, Files.exists(target.resolve("server")))
+                    assertFalse(Files.exists(target.resolve("server")), prefix)
                 }
 
-                assertEquals(prefix, includeAndroid, Files.isDirectory(target.resolve("kmp-app/androidApp")))
-                assertEquals(prefix, includeIos, Files.isDirectory(target.resolve("kmp-app/iosApp")))
-                assertEquals(prefix, includeDesktop, Files.isDirectory(target.resolve("kmp-app/desktopApp")))
-                assertEquals(prefix, includeWeb, Files.isDirectory(target.resolve("kmp-app/webApp")))
-                assertTrue(prefix, Files.isDirectory(target.resolve("harmony-app")))
+                assertEquals(includeAndroid, Files.isDirectory(target.resolve("kmp-app/androidApp")), prefix)
+                assertEquals(includeIos, Files.isDirectory(target.resolve("kmp-app/iosApp")), prefix)
+                assertEquals(includeDesktop, Files.isDirectory(target.resolve("kmp-app/desktopApp")), prefix)
+                assertEquals(includeWeb, Files.isDirectory(target.resolve("kmp-app/webApp")), prefix)
+                assertTrue(Files.isDirectory(target.resolve("harmony-app")), prefix)
                 val localPropertiesFile = target.resolve("local.properties")
-                assertEquals(prefix, includeAndroid, Files.isRegularFile(localPropertiesFile))
+                assertEquals(includeAndroid, Files.isRegularFile(localPropertiesFile), prefix)
                 if (includeAndroid) {
                     assertValidLocalProperties(read(localPropertiesFile), prefix)
                 }
 
                 val sharedSrc = target.resolve("kmp-app/shared/src")
-                assertEquals(prefix, includeAndroid, Files.isDirectory(sharedSrc.resolve("androidMain")))
-                assertEquals(prefix, includeIos, Files.isDirectory(sharedSrc.resolve("iosMain")))
-                assertEquals(prefix, includeDesktop, Files.isDirectory(sharedSrc.resolve("desktopMain")))
-                assertEquals(
-                    prefix,
-                    includeDesktop && includeTests,
-                    Files.isDirectory(sharedSrc.resolve("desktopTest"))
-                )
-                assertEquals(prefix, includeWeb, Files.isDirectory(sharedSrc.resolve("jsMain")))
-                assertEquals(prefix, includeWeb, Files.isDirectory(sharedSrc.resolve("wasmJsMain")))
-                assertTrue(prefix, Files.isDirectory(sharedSrc.resolve("ohosMain")))
-                assertEquals(prefix, includeTests, Files.isDirectory(sharedSrc.resolve("commonTest")))
+                assertEquals(includeAndroid, Files.isDirectory(sharedSrc.resolve("androidMain")), prefix)
+                assertEquals(includeIos, Files.isDirectory(sharedSrc.resolve("iosMain")), prefix)
+                assertEquals(includeDesktop, Files.isDirectory(sharedSrc.resolve("desktopMain")), prefix)
+                assertEquals(includeDesktop && includeTests, Files.isDirectory(sharedSrc.resolve("desktopTest")), prefix)
+                assertEquals(includeWeb, Files.isDirectory(sharedSrc.resolve("jsMain")), prefix)
+                assertEquals(includeWeb, Files.isDirectory(sharedSrc.resolve("wasmJsMain")), prefix)
+                assertTrue(Files.isDirectory(sharedSrc.resolve("ohosMain")), prefix)
+                assertEquals(includeTests, Files.isDirectory(sharedSrc.resolve("commonTest")), prefix)
 
                 val shared = read(target.resolve("kmp-app/shared/build.gradle.kts"))
-                assertEquals(prefix, includeAndroid, shared.contains("android {"))
-                assertEquals(prefix, includeAndroid, shared.contains("androidRuntimeClasspath"))
-                assertEquals(prefix, includeIos, Regex("""(?m)^[ \t]*listOf\(\s*iosArm64\(\)""").containsMatchIn(shared))
-                assertEquals(
-                    prefix,
-                    includeDesktop,
-                    Regex("""(?m)^[ \t]*jvm\("desktop"\)\s*$""").containsMatchIn(shared)
-                )
-                assertEquals(prefix, includeWeb, Regex("""(?m)^[ \t]*js\s*\{""").containsMatchIn(shared))
-                assertEquals(prefix, includeWeb, Regex("""(?m)^[ \t]*wasmJs\s*\{""").containsMatchIn(shared))
-                assertEquals(prefix, includeWeb, shared.contains("ExperimentalWasmDsl"))
-                assertEquals(prefix, includeTests, shared.contains("commonTest"))
-                assertEquals(prefix, includeAndroid && includeTests, shared.contains("withHostTest"))
-                assertEquals(prefix, includeAndroid && includeTests, shared.contains("withDeviceTestBuilder"))
-                assertEquals(prefix, includeAndroid && includeTests, shared.contains("androidDeviceTest"))
-                assertEquals(prefix, includeAndroid && includeTests, shared.contains(".configure"))
+                assertEquals(includeAndroid, shared.contains("android {"), prefix)
+                assertEquals(includeAndroid, shared.contains("androidRuntimeClasspath"), prefix)
+                assertEquals(includeIos, Regex("""(?m)^[ \t]*listOf\(\s*iosArm64\(\)""").containsMatchIn(shared), prefix)
+                assertEquals(includeDesktop, Regex("""(?m)^[ \t]*jvm\("desktop"\)\s*$""").containsMatchIn(shared), prefix)
+                assertEquals(includeWeb, Regex("""(?m)^[ \t]*js\s*\{""").containsMatchIn(shared), prefix)
+                assertEquals(includeWeb, Regex("""(?m)^[ \t]*wasmJs\s*\{""").containsMatchIn(shared), prefix)
+                assertEquals(includeWeb, shared.contains("ExperimentalWasmDsl"), prefix)
+                assertEquals(includeTests, shared.contains("commonTest"), prefix)
+                assertEquals(includeAndroid && includeTests, shared.contains("withHostTest"), prefix)
+                assertEquals(includeAndroid && includeTests, shared.contains("withDeviceTestBuilder"), prefix)
+                assertEquals(includeAndroid && includeTests, shared.contains("androidDeviceTest"), prefix)
+                assertEquals(includeAndroid && includeTests, shared.contains(".configure"), prefix)
 
                 val core = read(target.resolve("core/build.gradle.kts"))
-                assertEquals(prefix, includeAndroid, core.contains("android {"))
-                assertEquals(prefix, includeIos, core.contains("iosArm64()"))
-                assertEquals(
-                    prefix,
-                    includeDesktop,
-                    Regex("""(?m)^[ \t]*jvm\("desktop"\)\s*$""").containsMatchIn(core)
-                )
-                assertEquals(prefix, includeWeb, Regex("""(?m)^[ \t]*js\s*\{""").containsMatchIn(core))
-                assertEquals(prefix, includeWeb, Regex("""(?m)^[ \t]*wasmJs\s*\{""").containsMatchIn(core))
-                assertEquals(prefix, includeWeb, core.contains("ExperimentalWasmDsl"))
-                assertEquals(prefix, includeTests, core.contains("commonTest"))
-                assertEquals(prefix, includeAndroid && includeTests, core.contains("withHostTest"))
+                assertEquals(includeAndroid, core.contains("android {"), prefix)
+                assertEquals(includeIos, core.contains("iosArm64()"), prefix)
+                assertEquals(includeDesktop, Regex("""(?m)^[ \t]*jvm\("desktop"\)\s*$""").containsMatchIn(core), prefix)
+                assertEquals(includeWeb, Regex("""(?m)^[ \t]*js\s*\{""").containsMatchIn(core), prefix)
+                assertEquals(includeWeb, Regex("""(?m)^[ \t]*wasmJs\s*\{""").containsMatchIn(core), prefix)
+                assertEquals(includeWeb, core.contains("ExperimentalWasmDsl"), prefix)
+                assertEquals(includeTests, core.contains("commonTest"), prefix)
+                assertEquals(includeAndroid && includeTests, core.contains("withHostTest"), prefix)
 
                 if (includeWeb) {
                     val web = read(target.resolve("kmp-app/webApp/build.gradle.kts"))
-                    assertTrue(prefix, Regex("""(?m)^[ \t]*js\s*\{""").containsMatchIn(web))
-                    assertTrue(prefix, Regex("""(?m)^[ \t]*wasmJs\s*\{""").containsMatchIn(web))
+                    assertTrue(Regex("""(?m)^[ \t]*js\s*\{""").containsMatchIn(web), prefix)
+                    assertTrue(Regex("""(?m)^[ \t]*wasmJs\s*\{""").containsMatchIn(web), prefix)
                 }
 
                 val bridge = read(target.resolve("harmony-app/shared-bridge/build.gradle.kts"))
-                assertTrue(prefix, bridge.contains("listOf(ohosArm64(), ohosX64())"))
-                assertEquals(prefix, includeTests, bridge.contains("commonTest"))
+                assertTrue(bridge.contains("listOf(ohosArm64(), ohosX64())"), prefix)
+                assertEquals(includeTests, bridge.contains("commonTest"), prefix)
                 val coreBridge = read(target.resolve("harmony-app/core-bridge/build.gradle.kts"))
-                assertEquals(prefix, includeTests, coreBridge.contains("commonTest"))
-                assertEquals(
-                    prefix,
-                    includeTests,
-                    Files.isDirectory(target.resolve("harmony-app/harmonyApp/entry/src/ohosTest"))
-                )
-                assertEquals(
-                    prefix,
-                    includeTests,
-                    Files.isDirectory(target.resolve("harmony-app/harmonyApp/entry/src/test"))
-                )
+                assertEquals(includeTests, coreBridge.contains("commonTest"), prefix)
+                assertEquals(includeTests, Files.isDirectory(target.resolve("harmony-app/harmonyApp/entry/src/ohosTest")), prefix)
+                assertEquals(includeTests, Files.isDirectory(target.resolve("harmony-app/harmonyApp/entry/src/test")), prefix)
                 val profile = read(target.resolve("harmony-app/harmonyApp/entry/build-profile.json5"))
-                assertTrue(prefix, profile.contains("\"abiFilters\": [\"arm64-v8a\", \"x86_64\"]"))
+                assertTrue(profile.contains("\"abiFilters\": [\"arm64-v8a\", \"x86_64\"]"), prefix)
 
                 val rootBuild = read(target.resolve("build.gradle.kts"))
-                assertEquals(prefix, includeAndroid, rootBuild.contains("alias(libs.plugins.androidApplication)"))
-                assertEquals(prefix, includeDesktop || includeServer, rootBuild.contains("alias(libs.plugins.kotlinJvm)"))
-                assertEquals(prefix, includeServer, rootBuild.contains("alias(libs.plugins.kotlin.serialization)"))
-                assertEquals(
-                    prefix,
-                    includeServer && !springBoot,
-                    rootBuild.contains("alias(libs.plugins.ktor)")
-                )
-                assertEquals(
-                    prefix,
-                    includeServer && springBoot,
-                    rootBuild.contains("alias(libs.plugins.kotlin.spring)")
-                )
-                assertEquals(
-                    prefix,
-                    includeServer && springBoot,
-                    rootBuild.contains("alias(libs.plugins.springframework.boot)")
-                )
-                assertTrue(prefix, rootBuild.contains("alias(libs.plugins.composeMultiplatform)"))
-                assertTrue(prefix, rootBuild.contains("alias(libs.plugins.source)"))
+                assertEquals(includeAndroid, rootBuild.contains("alias(libs.plugins.androidApplication)"), prefix)
+                assertEquals(includeDesktop || includeServer, rootBuild.contains("alias(libs.plugins.kotlinJvm)"), prefix)
+                assertEquals(includeServer, rootBuild.contains("alias(libs.plugins.kotlin.serialization)"), prefix)
+                assertEquals(includeServer && !springBoot, rootBuild.contains("alias(libs.plugins.ktor)"), prefix)
+                assertEquals(includeServer && springBoot, rootBuild.contains("alias(libs.plugins.kotlin.spring)"), prefix)
+                assertEquals(includeServer && springBoot, rootBuild.contains("alias(libs.plugins.springframework.boot)"), prefix)
+                assertTrue(rootBuild.contains("alias(libs.plugins.composeMultiplatform)"), prefix)
+                assertTrue(rootBuild.contains("alias(libs.plugins.source)"), prefix)
 
                 val catalog = read(target.resolve("gradle/libs.versions.toml"))
-                assertEquals(prefix, includeAndroid, hasCatalogEntry(catalog, "androidApplication"))
-                assertEquals(prefix, includeAndroid, hasCatalogEntry(catalog, "androidMultiplatformLibrary"))
-                assertEquals(prefix, includeAndroid, hasCatalogEntry(catalog, "agp"))
-                assertEquals(prefix, includeAndroid, hasCatalogEntry(catalog, "androidx-activity-compose"))
-                assertEquals(prefix, includeAndroid && includeTests, hasCatalogEntry(catalog, "androidx-testRunner"))
-                assertEquals(prefix, includeAndroid, hasCatalogEntry(catalog, "compose-uiTooling"))
-                assertEquals(prefix, includeAndroid, hasCatalogEntry(catalog, "compose-uiToolingPreview"))
-                assertEquals(prefix, includeWeb, hasCatalogEntry(catalog, "kotlin-wrappers"))
-                assertEquals(prefix, includeWeb, hasCatalogEntry(catalog, "wrappers-browser"))
-                assertEquals(prefix, includeWeb, hasCatalogEntry(catalog, "compose-ui"))
-                assertEquals(prefix, includeServer && !springBoot, hasCatalogEntry(catalog, "ktor"))
-                assertEquals(prefix, includeServer && !springBoot, hasCatalogEntry(catalog, "ktor-serverCore"))
-                assertEquals(prefix, includeServer && springBoot, hasCatalogEntry(catalog, "spring-boot"))
-                assertEquals(prefix, includeServer && springBoot, hasCatalogEntry(catalog, "spring-boot-starter-webmvc"))
-                assertEquals(prefix, includeServer && springBoot, hasCatalogEntry(catalog, "kotlin-spring"))
-                assertEquals(prefix, includeServer && springBoot, hasCatalogEntry(catalog, "springframework-boot"))
-                assertEquals(prefix, includeServer, hasCatalogEntry(catalog, "kotlin-serialization"))
-                assertTrue(prefix, hasCatalogEntry(catalog, "source"))
-                assertTrue(prefix, hasCatalogEntry(catalog, "kmpModuleSync"))
-                assertEquals(
-                    prefix,
-                    includeTests && includeServer && !springBoot,
-                    hasCatalogEntry(catalog, "ktor-serverTestHost")
-                )
-                assertEquals(
-                    prefix,
-                    includeTests && includeServer && !springBoot,
-                    hasCatalogEntry(catalog, "kotlin-test-junit")
-                )
-                assertEquals(
-                    prefix,
-                    includeTests && includeServer && springBoot,
-                    hasCatalogEntry(catalog, "spring-boot-starter-webmvc-test")
-                )
-                assertEquals(
-                    prefix,
-                    includeTests && includeServer && springBoot,
-                    hasCatalogEntry(catalog, "kotlin-test-junit5")
-                )
-                assertEquals(
-                    prefix,
-                    includeTests && includeServer && springBoot,
-                    hasCatalogEntry(catalog, "junit-platform-launcher")
-                )
-                assertTrue(prefix, hasCatalogEntry(catalog, "compose-runtime"))
-                assertEquals(prefix, includeTests, hasCatalogEntry(catalog, "kotlin-test"))
-                assertFalse(prefix, hasCatalogEntry(catalog, "unused-version"))
-                assertFalse(prefix, hasCatalogEntry(catalog, "unused-lib"))
-                assertFalse(prefix, hasCatalogEntry(catalog, "unused-plugin"))
-                assertFalse(prefix, hasCatalogEntry(catalog, "compose-bundle"))
+                assertEquals(includeAndroid, hasCatalogEntry(catalog, "androidApplication"), prefix)
+                assertEquals(includeAndroid, hasCatalogEntry(catalog, "androidMultiplatformLibrary"), prefix)
+                assertEquals(includeAndroid, hasCatalogEntry(catalog, "agp"), prefix)
+                assertEquals(includeAndroid, hasCatalogEntry(catalog, "androidx-activity-compose"), prefix)
+                assertEquals(includeAndroid && includeTests, hasCatalogEntry(catalog, "androidx-testRunner"), prefix)
+                assertEquals(includeAndroid, hasCatalogEntry(catalog, "compose-uiTooling"), prefix)
+                assertEquals(includeAndroid, hasCatalogEntry(catalog, "compose-uiToolingPreview"), prefix)
+                assertEquals(includeWeb, hasCatalogEntry(catalog, "kotlin-wrappers"), prefix)
+                assertEquals(includeWeb, hasCatalogEntry(catalog, "wrappers-browser"), prefix)
+                assertEquals(includeWeb, hasCatalogEntry(catalog, "compose-ui"), prefix)
+                assertEquals(includeServer && !springBoot, hasCatalogEntry(catalog, "ktor"), prefix)
+                assertEquals(includeServer && !springBoot, hasCatalogEntry(catalog, "ktor-serverCore"), prefix)
+                assertEquals(includeServer && springBoot, hasCatalogEntry(catalog, "spring-boot"), prefix)
+                assertEquals(includeServer && springBoot, hasCatalogEntry(catalog, "spring-boot-starter-webmvc"), prefix)
+                assertEquals(includeServer && springBoot, hasCatalogEntry(catalog, "kotlin-spring"), prefix)
+                assertEquals(includeServer && springBoot, hasCatalogEntry(catalog, "springframework-boot"), prefix)
+                assertEquals(includeServer, hasCatalogEntry(catalog, "kotlin-serialization"), prefix)
+                assertTrue(hasCatalogEntry(catalog, "source"), prefix)
+                assertTrue(hasCatalogEntry(catalog, "kmpModuleSync"), prefix)
+                assertEquals(includeTests && includeServer && !springBoot, hasCatalogEntry(catalog, "ktor-serverTestHost"), prefix)
+                assertEquals(includeTests && includeServer && !springBoot, hasCatalogEntry(catalog, "kotlin-test-junit"), prefix)
+                assertEquals(includeTests && includeServer && springBoot, hasCatalogEntry(catalog, "spring-boot-starter-webmvc-test"), prefix)
+                assertEquals(includeTests && includeServer && springBoot, hasCatalogEntry(catalog, "kotlin-test-junit5"), prefix)
+                assertEquals(includeTests && includeServer && springBoot, hasCatalogEntry(catalog, "junit-platform-launcher"), prefix)
+                assertTrue(hasCatalogEntry(catalog, "compose-runtime"), prefix)
+                assertEquals(includeTests, hasCatalogEntry(catalog, "kotlin-test"), prefix)
+                assertFalse(hasCatalogEntry(catalog, "unused-version"), prefix)
+                assertFalse(hasCatalogEntry(catalog, "unused-lib"), prefix)
+                assertFalse(hasCatalogEntry(catalog, "unused-plugin"), prefix)
+                assertFalse(hasCatalogEntry(catalog, "compose-bundle"), prefix)
                 val harmonyCatalog = read(target.resolve("harmony-app/gradle/libs.versions.toml"))
-                assertTrue(prefix, hasCatalogEntry(harmonyCatalog, "unused-ohos-version"))
-                assertTrue(prefix, hasCatalogEntry(harmonyCatalog, "unused-ohos-lib"))
+                assertFalse(hasCatalogEntry(harmonyCatalog, "unused-ohos-version"), prefix)
+                assertFalse(hasCatalogEntry(harmonyCatalog, "unused-ohos-lib"), prefix)
 
                 val app = read(target.resolve("kmp-app/shared/src/commonMain/kotlin/com/matrix/p$mask/App.kt"))
-                assertTrue(prefix, app.contains("package com.matrix.p$mask"))
-                assertTrue(prefix, app.contains("path = \"com/matrix/p$mask\""))
-                assertTrue(prefix, app.contains("name = \"matrix-$mask\""))
+                assertTrue(app.contains("package com.matrix.p$mask"), prefix)
+                assertTrue(app.contains("path = \"com/matrix/p$mask\""), prefix)
+                assertTrue(app.contains("name = \"matrix-$mask\""), prefix)
 
                 assertNoPlaceholderLeft(target, prefix)
                 assertBraceBalancedGradleFiles(target, prefix)
@@ -744,8 +688,8 @@ class TemplateProjectGeneratorTest {
         assertFalse(hasCatalogEntry(catalog, "unused-lib"))
         assertFalse(hasCatalogEntry(catalog, "unused-plugin"))
         val harmonyCatalog = read(target.resolve("harmony-app/gradle/libs.versions.toml"))
-        assertTrue(hasCatalogEntry(harmonyCatalog, "unused-ohos-version"))
-        assertTrue(hasCatalogEntry(harmonyCatalog, "unused-ohos-lib"))
+        assertFalse(hasCatalogEntry(harmonyCatalog, "unused-ohos-version"))
+        assertFalse(hasCatalogEntry(harmonyCatalog, "unused-ohos-lib"))
         assertNoPlaceholderLeft(target)
         assertBraceBalancedGradleFiles(target)
         deleteRecursively(root)
@@ -1489,7 +1433,7 @@ class TemplateProjectGeneratorTest {
         String(Files.readAllBytes(path), StandardCharsets.UTF_8)
 
     private fun assertDirectoryExists(root: Path, relative: String) {
-        assertTrue("Expected directory $relative", Files.isDirectory(root.resolve(relative)))
+        assertTrue(Files.isDirectory(root.resolve(relative)), "Expected directory $relative")
     }
 
     private fun hasCatalogEntry(catalog: String, key: String): Boolean =
@@ -1506,16 +1450,13 @@ class TemplateProjectGeneratorTest {
             "# header note."
         )
         expectedHeader.forEachIndexed { index, line ->
-            assertEquals(message, line, lines.getOrNull(index))
+            assertEquals(line, lines.getOrNull(index), message)
         }
-        assertTrue(
-            "$message unexpected timestamp line: ${lines.getOrNull(6)}",
-            Regex("""^#[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d{2}:\d{2}:\d{2} \S+ \d{4}$""")
-                .matches(lines.getOrNull(6).orEmpty())
-        )
+        assertTrue(Regex("""^#[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d{2}:\d{2}:\d{2} \S+ \d{4}$""")
+                .matches(lines.getOrNull(6).orEmpty()), "$message unexpected timestamp line: ${lines.getOrNull(6)}")
         val sdkLine = lines.getOrNull(7).orEmpty()
-        assertTrue("$message expected sdk.dir line, got: $sdkLine", sdkLine.startsWith("sdk.dir="))
-        assertTrue("$message empty sdk.dir", sdkLine.removePrefix("sdk.dir=").isNotBlank())
+        assertTrue(sdkLine.startsWith("sdk.dir="), "$message expected sdk.dir line, got: $sdkLine")
+        assertTrue(sdkLine.removePrefix("sdk.dir=").isNotBlank(), "$message empty sdk.dir")
     }
 
     private fun assertNoPlaceholderLeft(root: Path, message: String = "") {
@@ -1525,10 +1466,7 @@ class TemplateProjectGeneratorTest {
                 if (bytes.any { it == 0.toByte() }) return@forEach
                 val text = String(bytes, StandardCharsets.UTF_8)
                 if (text.contains('\uFFFD')) return@forEach
-                assertFalse(
-                    "$message placeholder remains in ${root.relativize(file)}",
-                    text.contains("{{")
-                )
+                assertFalse(text.contains("{{"), "$message placeholder remains in ${root.relativize(file)}")
             }
         }
     }
@@ -1538,10 +1476,7 @@ class TemplateProjectGeneratorTest {
             stream.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".kts") }
                 .forEach { file ->
                     val text = read(file)
-                    assertTrue(
-                        "$message unbalanced braces in ${root.relativize(file)}",
-                        bracesBalanced(text)
-                    )
+                    assertTrue(bracesBalanced(text), "$message unbalanced braces in ${root.relativize(file)}")
                 }
         }
     }

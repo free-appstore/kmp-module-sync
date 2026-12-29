@@ -1,11 +1,16 @@
 package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
-import com.intellij.icons.AllIcons
-import com.intellij.openapi.actionSystem.*
+import com.intellij.openapi.actionSystem.ActionGroup
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.ActionPlaces
+import com.intellij.openapi.actionSystem.ActionUpdateThread
+import com.intellij.openapi.actionSystem.AnActionEvent
+import com.intellij.openapi.actionSystem.DefaultActionGroup
 import com.intellij.openapi.actionSystem.ex.ActionUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
 import com.intellij.ui.treeStructure.Tree
+import io.github.free_appstore.kmp_module_sync.idea.icons.PluginIcons
 import io.github.free_appstore.kmp_module_sync.idea.module.DependencyVersionPair
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
@@ -60,46 +65,37 @@ internal class ModuleContextMenu(
             add(
                 createAction(
                     text = syncTitleWithStatus(pairNode),
-                    icon = AllIcons.Actions.Refresh,
+                    icon = PluginIcons.Refresh,
                     enabled = pair.source != null
                 ) {
                     pair.source?.let { source ->
-                        SyncTaskRunner.syncCommonMainToTarget(project, source) {
+                        SyncTaskRunner.syncMainSourceSetsToTarget(project, source) {
                             onSyncRequested()
                         }
                     }
                 }
             )
-            add(
-                createAction(
-                    text = "同步公共测试源集至目标 （${pairNode.testSyncStatus.label}）",
-                    icon = AllIcons.Actions.Refresh,
-                    enabled = pair.source != null
-                ) {
-                    pair.source?.let { source ->
-                        SyncTaskRunner.syncCommonTestToTarget(project, source) {
-                            onSyncRequested()
+            if (pair.hasCommonTest) {
+                add(
+                    createAction(
+                        text = "同步 Test 源集至目标模块 ${pairNode.testSyncStatus.label}",
+                        icon = PluginIcons.Refresh,
+                        enabled = pair.source != null
+                    ) {
+                        pair.source?.let { source ->
+                            SyncTaskRunner.syncTestSourceSetsToTarget(project, source) {
+                                onSyncRequested()
+                            }
                         }
                     }
-                }
-            )
-            add(
-                createAction(
-                    text = "前往目标源集目录",
-                    icon = AllIcons.Nodes.Module,
-                    enabled = pair.target != null
-                ) {
-                    pair.target?.let { target ->
-                        TargetSourceSetNavigator.open(project, target)
-                    }
-                }
-            )
+                )
+            }
             if (pair.isHarmonyAppEnabled) {
                 addSeparator()
                 PublishVariant.entries.forEach { variant ->
                     add(
                         createAction(
-                            text = "发布 ${variant.label} 至 HarmonyApp",
+                            text = "发布 ${variant.label} 至 harmonyApp",
                             icon = variant.icon,
                             enabled = pair.target != null
                         ) {
@@ -114,7 +110,7 @@ internal class ModuleContextMenu(
             add(
                 createAction(
                     text = "前往 source 模块",
-                    icon = AllIcons.Nodes.Module,
+                    icon = PluginIcons.Module,
                     enabled = pair.source != null
                 ) {
                     pair.source?.let { source ->
@@ -125,7 +121,7 @@ internal class ModuleContextMenu(
             add(
                 createAction(
                     text = "前往 ohos-target 模块",
-                    icon = AllIcons.Nodes.Module,
+                    icon = PluginIcons.Module,
                     enabled = pair.target != null
                 ) {
                     pair.target?.let { target ->
@@ -133,18 +129,29 @@ internal class ModuleContextMenu(
                     }
                 }
             )
+            add(
+                createAction(
+                    text = "前往目标源集目录",
+                    icon = PluginIcons.Module,
+                    enabled = pair.target != null
+                ) {
+                    pair.target?.let { target ->
+                        TargetSourceSetNavigator.open(project, target)
+                    }
+                }
+            )
         }
     }
 
     private fun syncTitleWithStatus(pairNode: PairTreeNode): String =
-        "同步公共源集至目标 （${pairNode.syncStatus.label}）"
+        "同步 Main 源集至目标模块 ${pairNode.syncStatus.label}"
 
     private fun createDependencyActionGroup(dependency: DependencyVersionPair): ActionGroup =
         DefaultActionGroup().apply {
             add(
                 createAction(
                     text = "编辑 source 依赖版本",
-                    icon = AllIcons.Actions.Edit,
+                    icon = PluginIcons.Edit,
                     enabled = dependency.sourceLocation != null
                 ) {
                     dependency.sourceLocation?.let { SourceLocationNavigator.open(project, it) }
@@ -153,7 +160,7 @@ internal class ModuleContextMenu(
             add(
                 createAction(
                     text = "编辑 ohos-target 依赖版本",
-                    icon = AllIcons.Actions.Edit,
+                    icon = PluginIcons.Edit,
                     enabled = dependency.targetLocation != null
                 ) {
                     dependency.targetLocation?.let { SourceLocationNavigator.open(project, it) }
@@ -161,8 +168,8 @@ internal class ModuleContextMenu(
             )
             add(
                 createAction(
-                    text = "定位 source 依赖项",
-                    icon = AllIcons.General.Locate,
+                    text = "前往 source 依赖项",
+                    icon = PluginIcons.Locate,
                     enabled = dependency.sourceDependencyLocation != null
                 ) {
                     dependency.sourceDependencyLocation?.let {
@@ -172,8 +179,8 @@ internal class ModuleContextMenu(
             )
             add(
                 createAction(
-                    text = "定位 ohos-target 依赖项",
-                    icon = AllIcons.General.Locate,
+                    text = "前往 ohos-target 依赖项",
+                    icon = PluginIcons.Locate,
                     enabled = dependency.targetDependencyLocation != null
                 ) {
                     dependency.targetDependencyLocation?.let {

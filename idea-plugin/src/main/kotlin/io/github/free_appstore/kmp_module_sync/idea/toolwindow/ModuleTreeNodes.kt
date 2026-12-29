@@ -2,6 +2,7 @@ package io.github.free_appstore.kmp_module_sync.idea.toolwindow
 
 import io.github.free_appstore.kmp_module_sync.idea.module.DependencyGroup
 import io.github.free_appstore.kmp_module_sync.idea.module.DependencyVersionPair
+import io.github.free_appstore.kmp_module_sync.idea.module.LocalModuleDependency
 import io.github.free_appstore.kmp_module_sync.idea.module.SyncModulePair
 
 /**
@@ -14,7 +15,8 @@ internal sealed interface ModuleTreeNode {
 /**
  * source / ohos-target 配对节点。
  *
- * [syncStatus] 为 commonMain 的同步状态，[testSyncStatus] 为 commonTest 的同步状态。
+ * [syncStatus] 为 Main 源集（commonMain、nativeMain）的同步状态，
+ * [testSyncStatus] 为 Test 源集（commonTest、nativeTest）的同步状态。
  */
 internal data class PairTreeNode(
     val pair: SyncModulePair,
@@ -26,7 +28,7 @@ internal data class PairTreeNode(
 }
 
 /**
- * 依赖作用域标题节点，例如 commonMain、commonTest。
+ * 依赖作用域标题节点，例如 commonMain、commonTest、nativeMain、nativeTest。
  */
 internal data class DependencyScopeTreeNode(
     val pairKey: String,
@@ -46,6 +48,22 @@ internal data class DependencyGroupTreeNode(
 ) : ModuleTreeNode {
 
     override val key: String = "$pairKey:group:${group.group}"
+}
+
+/**
+ * 本地 project 依赖节点，表示某个源集下 source 或 ohos-target 一侧的本地模块。
+ */
+internal data class LocalModuleTreeNode(
+    val pairKey: String,
+    val scope: String,
+    val side: String,
+    val module: LocalModuleDependency
+) : ModuleTreeNode {
+
+    override val key: String = buildString {
+        append(pairKey).append(":local:").append(scope).append(':').append(side).append(':')
+        append(module.moduleName).append(':').append(module.directoryPath)
+    }
 }
 
 /**

@@ -88,4 +88,8 @@ compose.resources {
 moduleSyncSource {
     locale = Locale.CHINESE
     targetProjectPath = "../../harmony-app/shared-bridge"
+
+    commonExtra {
+
+    }
 }
